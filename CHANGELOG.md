@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.32.0 — 2026-11-29
 
 - **Working outside the workspace is now readable, not truncated**: the read-only tab pages through a file
   256 KiB at a time ("Load more" continues where the last window stopped), the footer shows "Showing X of Y"
