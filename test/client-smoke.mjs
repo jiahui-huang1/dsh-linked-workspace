@@ -126,6 +126,9 @@ assert.match(bundleSource, /__lwClaimed/, 'the sidebar editor tab is claimed bef
 assert.match(bundleSource, /focusSigRef/, 'the workspace dialog focuses once per tab instead of on every keystroke')
 assert.match(bundleSource, /late sidebar hand-over/, 'the claim is retried when dsh-better-sidebar registers late')
 assert.match(bundleSource, /openFileOriginal/, 'references that open through openFile are claimed too')
+assert.match(bundleSource, /outsideLoadMore/, 'the outside view can page past the first window')
+assert.match(bundleSource, /sessionWorkspaceOf/, 'a chat link prefers the root on the session own host')
+assert.match(bundleSource, /slotFull/, 'a full slot table is reported instead of showing the wrong file')
 
 // The two halves must agree, or a freshly restarted DSH greets the user with
 // the "the plugin host is still running older code" banner even though nothing
@@ -192,7 +195,7 @@ for (const flow of registered.flows) {
   assert.equal(typeof flow.component, 'function')
 }
 
-assert.equal(registered.tabs.length, 17, 'both tree tabs, the settings tab, the file tab, 12 file slots and the legacy file alias register eagerly')
+assert.equal(registered.tabs.length, 29, 'both tree tabs, the settings tab, the file tab, 24 file slots and the legacy file alias register eagerly')
 const settingsTab = registered.tabs.find((tab) => tab.id === 'dsh-linked-workspace:settings')
 assert.ok(settingsTab, 'the settings tab descriptor exists so the web build can reach the switches')
 assert.equal(typeof settingsTab.available, 'function')

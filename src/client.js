@@ -190,8 +190,17 @@ window.__ModuleLoader__.load({
       fileSlotByKind.delete(kind);
     }
 
+    // A slot is a one-shot slot: better-sidebar binds a tab kind to its one tab,
+    // a closed kind can never be reopened, and updateTab repoints the address
+    // without re-rendering the plugin view (so the previous file would stay on
+    // screen). A full table is therefore reported as "full" and the caller
+    // falls back, instead of showing the wrong file under a new title.
+    var slotFull = false;
+
     function remoteFileSlotFor(key) {
-      if (fileSlotByKey.has(key)) return fileSlotByKey.get(key);
+      slotFull = false;
+      var taken = fileSlotByKey.get(key);
+      if (taken !== undefined) return taken;
       for (var index = 1; index <= FILE_SLOT_COUNT; index += 1) {
         var kind = FILE_SLOT_PREFIX + index;
         if (!fileSlotByKind.has(kind)) {
@@ -200,7 +209,21 @@ window.__ModuleLoader__.load({
           return kind;
         }
       }
+      slotFull = true;
       return undefined;
+    }
+
+    // Open a file into the slot its key owns. Slots are one-shot (see above), so
+    // there is no recycle branch here: a new key gets a free slot or nothing.
+    function openFileSlotTab(sidebar, scope, kind, seed) {
+      var known = nativeTabKeys(sidebar);
+      try {
+        sidebar.openTab(seed(kind), scope);
+      } catch (error) {
+        return false;
+      }
+      claimNewNativeTabs(sidebar, known);
+      return true;
     }
 
     // A link inside a remote document has to become an absolute path on the same
@@ -270,23 +293,22 @@ window.__ModuleLoader__.load({
       }, 0);
     }
 
-    function openRemoteFileTab(sidebar, scope, source, filePath) {
+    function openRemoteFileTab(sidebar, scope, source, filePath, options) {
       if (!sidebar || typeof sidebar.openTab !== 'function') return false;
       var key = scopeKeyOf(sourceScopeOf(source)) + ':' + filePath;
       var kind = remoteFileSlotFor(key);
       if (kind === undefined) return false;
-      var known = nativeTabKeys(sidebar);
       // The slot id is the identity, so asking for the same file again focuses
       // the tab that is already open instead of stacking a second one.
-      sidebar.openTab({
-        type: kind,
-        id: kind,
-        title: basename(filePath),
-        path: filePath,
-        meta: sourceMetaOf(source),
-      }, scope);
-      claimNewNativeTabs(sidebar, known);
-      return true;
+      return openFileSlotTab(sidebar, scope, kind, function (kind) {
+        return {
+          type: kind,
+          id: kind,
+          title: basename(filePath),
+          path: filePath,
+          meta: sourceMetaOf(source),
+        };
+      });
     }
 
     // The folder that has to be allow-listed before an outside path is readable.
@@ -313,10 +335,9 @@ window.__ModuleLoader__.load({
       if (kind === undefined) return false;
       var meta = sourceMetaOf(source);
       meta.outside = true;
-      var known = nativeTabKeys(sidebar);
-      sidebar.openTab({ type: kind, id: kind, title: basename(filePath), path: filePath, meta: meta }, scope);
-      claimNewNativeTabs(sidebar, known);
-      return true;
+      return openFileSlotTab(sidebar, scope, kind, function (kind) {
+        return { type: kind, id: kind, title: basename(filePath), path: filePath, meta: meta };
+      });
     }
 
     // Chat artifacts live outside our tabs, so opening one has to travel
@@ -348,7 +369,7 @@ window.__ModuleLoader__.load({
 
     var FILE_TAB_TYPE = 'dsh-linked-workspace:file';
     var FILE_SLOT_PREFIX = 'dsh-linked-workspace:file:';
-    var FILE_SLOT_COUNT = 12;
+    var FILE_SLOT_COUNT = 24;
     // DSH's native right sidebar deduplicates ordinary page tabs by kind, so a
     // second file opened under one kind would focus the first tab. Each file
     // slot is its own hidden page kind; this map hands a free slot to a file and
@@ -660,7 +681,12 @@ window.__ModuleLoader__.load({
       outsideAddRoot: '把 {{dir}} 加入额外根目录并打开',
       outsideBadge: '工作区外',
       outsideBinary: '二进制文件，无法在这里预览（{{size}}）。',
-      outsideTruncated: '文件较大，只显示前 {{size}}。',
+      outsideReload: '重新加载',
+      outsideCopyPath: '复制绝对地址',
+      outsideLoadMore: '加载更多',
+      outsideShown: '已显示 {{shown}}，共 {{total}}',
+      outsideMtime: '修改于 {{when}}',
+      outsideCeiling: '已达到 {{size}} 的读取上限，剩下的内容请下载后查看。',
     linkOutside: '这个链接指向工作区之外，没有打开：{{path}}',
     linkFolder: '这是文件夹链接，这里只打开文件：{{path}}',
       linkedTitle: '联动工作区',
@@ -1271,7 +1297,12 @@ window.__ModuleLoader__.load({
       outsideAddRoot: 'Add {{dir}} to the extra roots and open it',
       outsideBadge: 'Outside',
       outsideBinary: 'Binary file, so it cannot be previewed here ({{size}}).',
-      outsideTruncated: 'Large file: only the first {{size}} is shown.',
+      outsideReload: 'Reload',
+      outsideCopyPath: 'Copy absolute address',
+      outsideLoadMore: 'Load more',
+      outsideShown: 'Showing {{shown}} of {{total}}',
+      outsideMtime: 'Modified {{when}}',
+      outsideCeiling: 'Reached the {{size}} reading ceiling; download the file for the rest.',
     linkOutside: 'That link points outside the workspace, so it was left alone: {{path}}',
     linkFolder: 'That link is a folder; only files open here: {{path}}',
       linkedTitle: 'Linked workspaces',
@@ -2257,6 +2288,9 @@ window.__ModuleLoader__.load({
       '.rw-doc{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;min-width:0;background:var(--dsw-alias-bg-base)}',
       '.rw-doc-toolbar{display:flex;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);flex:none;flex-wrap:wrap}',
       '.rw-doc-body{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:auto;padding:10px}',
+      '.rw-outside-actions{display:flex;flex-direction:column;gap:8px;padding:4px 0}',
+      '.rw-outside-footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0 2px;border-top:1px solid var(--dsw-alias-border-l1);margin-top:8px;flex:none}',
+      '.rw-outside-text{margin:0;font-family:var(--dsw-alias-font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-word;flex:1 1 auto;min-height:0}',
       '.rw-doc-textarea{width:100%;min-height:260px;flex:1 1 auto;resize:none;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:10px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:12.5px/18px ui-monospace,"Cascadia Code",Consolas,monospace;outline:none;box-sizing:border-box}',
       '.rw-doc-preview{max-width:920px;margin:0 auto;color:var(--dsw-alias-label-primary);font-size:14px;line-height:1.65;overflow-wrap:anywhere}',
       '.rw-doc-preview h1,.rw-doc-preview h2,.rw-doc-preview h3{line-height:1.3;margin:1em 0 .5em}',
@@ -4718,7 +4752,18 @@ window.__ModuleLoader__.load({
 
       function close() { setMenu(null); }
 
-      return h('div', { className: 'rw-linked-toolbar' },
+      var toolbarRef = useRef(null);
+      useEffect(function () {
+        var node = toolbarRef.current;
+        if (!node || typeof node.querySelectorAll !== 'function') return;
+        var buttons = node.querySelectorAll('button.rw-icon-btn');
+        for (var index = 0; index < buttons.length; index += 1) {
+          if (buttons[index].getAttribute('aria-label')) continue;
+          buttons[index].setAttribute('aria-label', buttons[index].getAttribute('title') || '');
+        }
+      });
+
+      return h('div', { className: 'rw-linked-toolbar', ref: toolbarRef },
         h('span', { className: 'rw-tree-toolbar-title' }, props.title || t('tabTitle')),
         h('div', { className: 'rw-actions', style: { marginLeft: 'auto', gap: 2 } },
           h('button', {
@@ -8546,24 +8591,61 @@ function rememberShowHidden(value) {
       var locale = props.locale;
       var scope = props.scope;
       var filePath = props.filePath;
-      var loadRef = useState({ loading: true, error: null, data: null });
+      var loadRef = useState({ loading: true, more: false, error: null, data: null });
       var load = loadRef[0];
       var setLoad = loadRef[1];
       var busyRef = useState(false);
       var busy = busyRef[0];
       var setBusy = busyRef[1];
+      var noteRef = useState('');
+      var note = noteRef[0];
+      var setNote = noteRef[1];
+      // One page per click keeps a 200 MB log from freezing the tab, and the
+      // ceiling keeps the DOM bounded even if someone keeps clicking.
+      var PAGE_BYTES = 256 * 1024;
+      var CEILING_BYTES = 4 * 1024 * 1024;
 
-      function read() {
-        setLoad(function (previous) { return { loading: true, error: null, data: previous.data }; });
-        apiCall('fs.readOutside', Object.assign({ path: filePath, maxBytes: 262144 }, scopeParams(scope)))
+      function read(from, append) {
+        var start = Math.max(0, Number(from) || 0);
+        setLoad(function (previous) {
+          return { loading: !append, more: append, error: null, data: previous.data };
+        });
+        apiCall('fs.readOutside', Object.assign({ path: filePath, maxBytes: PAGE_BYTES, offset: start }, scopeParams(scope)))
           .then(function (result) {
-            setLoad({ loading: false, error: null, data: result });
+            setLoad(function (previous) {
+              var earlier = append && previous.data ? previous.data : null;
+              var text = typeof result.content === 'string' ? result.content : '';
+              var merged = Object.assign({}, result, {
+                content: earlier && typeof earlier.content === 'string' ? earlier.content + text : text,
+                shown: (earlier && Number(earlier.shown) ? Number(earlier.shown) : 0) + (Number(result.returned) || 0),
+                next: (Number(result.offset) || 0) + (Number(result.returned) || 0),
+              });
+              return { loading: false, more: false, error: null, data: merged };
+            });
           }, function (error) {
-            setLoad({ loading: false, error: error, data: null });
+            setLoad(function (previous) {
+              return { loading: false, more: false, error: error, data: previous.data };
+            });
           });
       }
 
-      useEffect(function () { read(); }, [filePath, scope.kind, scope.id]);
+      useEffect(function () { read(0, false); }, [filePath, scope.kind, scope.id]);
+
+      function loadMore() {
+        if (!load.data || load.more) return;
+        read(Number(load.data.next) || 0, true);
+      }
+
+      function copyPath() {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(filePath).then(function () {
+              setNote(t('addressCopied', { address: filePath }));
+              setTimeout(function () { setNote(''); }, 2500);
+            }).catch(function () {});
+          }
+        } catch (error) { /* clipboard unavailable */ }
+      }
 
       function addRoot() {
         if (busy) return;
@@ -8575,36 +8657,69 @@ function rememberShowHidden(value) {
           return apiCall('settings.update', { extraRoots: roots });
         }).then(function () {
           setBusy(false);
-          read();
+          read(0, false);
         }, function (error) {
           setBusy(false);
-          setLoad({ loading: false, error: error, data: null });
+          setLoad({ loading: false, more: false, error: error, data: null });
         });
       }
 
       var toolbar = h('div', { className: 'rw-doc-toolbar' },
         h('span', { className: 'rw-doc-badge' }, t('outsideBadge')),
-        h('span', { className: 'rw-editor-path', title: filePath }, filePath));
+        h('span', { className: 'rw-editor-path', title: filePath }, filePath),
+        h('span', { style: { flex: '1 1 auto' } }),
+        h('button', {
+          className: 'rw-btn rw-btn-sm',
+          title: t('outsideCopyPath'),
+          'aria-label': t('outsideCopyPath'),
+          onClick: copyPath,
+        }, t('outsideCopyPath')),
+        h('button', {
+          className: 'rw-btn rw-btn-sm',
+          title: t('outsideReload'),
+          'aria-label': t('outsideReload'),
+          disabled: load.loading || load.more,
+          onClick: function () { read(0, false); },
+        }, t('outsideReload')));
       var body;
       if (load.loading) {
         body = h('div', { className: 'rw-doc-loading' }, h('div', { className: 'rw-spinner' }), h('span', null, t('loading')));
-      } else if (load.error) {
+      } else if (load.error && !load.data) {
         // A folder outside the workspace is not a permission problem: nothing
         // here can open it, so say so instead of offering an allow-list entry.
+        var blocked = load.error.code === 'BAD_REQUEST';
         var isDir = load.error.code === 'FS_IS_DIR' || load.error.code === 'FS_NOT_DIRECTORY';
         body = h('div', { className: 'rw-doc-body' },
           h(Banner, { kind: 'warn' }, messageOf(load.error, t, locale)),
           h('div', { className: 'rw-outside-actions' },
-            isDir ? null : h('button', { className: 'rw-btn rw-btn-sm rw-btn-primary', disabled: busy, onClick: addRoot },
-              t('outsideAddRoot', { dir: outsideDirOf(filePath) })),
+            blocked && !isDir
+              ? h('button', { className: 'rw-btn rw-btn-sm rw-btn-primary', disabled: busy, onClick: addRoot },
+                t('outsideAddRoot', { dir: outsideDirOf(filePath) }))
+              : null,
             h('div', { className: 'rw-hint' }, isDir ? t('linkFolder', { path: filePath }) : t('outsideNote'))));
       } else {
         var data = load.data || {};
+        var shown = Number(data.shown) || 0;
+        var total = Number(data.size) || 0;
+        var canMore = Boolean(data.truncated) && shown < CEILING_BYTES;
+        var footer = h('div', { className: 'rw-outside-footer' },
+          h('span', { className: 'rw-hint' }, t('outsideShown', { shown: formatBytes(shown), total: formatBytes(total) })),
+          typeof data.mtime === 'number' && data.mtime > 0
+            ? h('span', { className: 'rw-hint' }, t('outsideMtime', { when: new Date(data.mtime).toLocaleString() }))
+            : null,
+          note ? h('span', { className: 'rw-hint' }, note) : null,
+          canMore
+            ? h('button', { className: 'rw-btn rw-btn-sm', disabled: load.more, onClick: loadMore },
+              load.more ? t('loading') : t('outsideLoadMore'))
+            : null,
+          Boolean(data.truncated) && !canMore
+            ? h('span', { className: 'rw-hint' }, t('outsideCeiling', { size: formatBytes(CEILING_BYTES) }))
+            : null);
         body = h('div', { className: 'rw-doc-body' },
-          data.truncated ? h(Banner, { kind: 'info' }, t('outsideTruncated', { size: formatBytes(data.size) })) : null,
           data.binary
-            ? h('div', { className: 'rw-outside-actions' }, h('div', { className: 'rw-hint' }, t('outsideBinary', { size: formatBytes(data.size) })))
-            : h('pre', { className: 'rw-outside-text' }, typeof data.content === 'string' ? data.content : ''));
+            ? h('div', { className: 'rw-outside-actions' }, h('div', { className: 'rw-hint' }, t('outsideBinary', { size: formatBytes(total) })))
+            : h('pre', { className: 'rw-outside-text' }, typeof data.content === 'string' ? data.content : ''),
+          footer);
       }
       return h('div', { className: 'rw-editor-pane' }, toolbar, body);
     }
@@ -11723,8 +11838,28 @@ function rememberShowHidden(value) {
       // found" page first. Claim the tab before it exists: a path that lands
       // inside one of our workspaces opens straight in its tree tab, and the
       // caller never has a native tab to close.
-      function ownerOfPath(index, normalized) {
+      // The session's own workspace, matched by its local directory (linked) or
+      // its placeholder (remote). Used to give the right machine priority when
+      // two workspaces live on different hosts but share a path.
+      function sessionWorkspaceOf(index, cwd) {
+        var wanted = String(cwd == null ? '' : cwd).replace(/\\/g, '/').replace(/\/+$/, '');
+        if (wanted === '') return null;
+        var all = (index.linked || []).concat(index.remote || []);
+        var lowered = wanted.toLowerCase();
+        for (var cursor = 0; cursor < all.length; cursor += 1) {
+          var record = all[cursor];
+          if (!record) continue;
+          var local = String(record.localPath || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+          var placeholder = String(record.placeholderPath || '').replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+          if ((local !== '' && local === lowered) || (placeholder !== '' && placeholder === lowered)) return record;
+        }
+        return null;
+      }
+
+      function ownerOfPath(index, normalized, preferredHostId) {
         var best = null;
+        var bestHere = null;
+        var host = String(preferredHostId || '');
         function consider(list, kind) {
           for (var cursor = 0; cursor < list.length; cursor += 1) {
             var record = list[cursor];
@@ -11735,11 +11870,14 @@ function rememberShowHidden(value) {
             // The deepest root wins, so a workspace nested inside another one
             // keeps its own files.
             if (!best || root.length > best.root.length) best = { kind: kind, record: record, root: root };
+            if (host !== '' && String(record.hostId || '') === host) {
+              if (!bestHere || root.length > bestHere.root.length) bestHere = { kind: kind, record: record, root: root };
+            }
           }
         }
         consider(index.linked || [], 'linked');
         consider(index.remote || [], 'remote');
-        return best;
+        return bestHere || best;
       }
 
       // Native path tabs are the only place DSH shows us a session's cwd, so
@@ -11788,7 +11926,10 @@ function rememberShowHidden(value) {
       function openOutside(scoped, absolute) {
         var sessionId = currentSessionId();
         var scope = sessionId !== '' ? { sessionId: sessionId } : {};
-        return openOutsideFileTab(sidebar, scope, scoped, absolute) === true;
+        var opened = openOutsideFileTab(sidebar, scope, scoped, absolute) === true;
+        // With every slot busy the click is claimed but has nowhere to land: the
+        // native viewer would only show "file not found", so report it as handled.
+        return opened || slotFull === true;
       }
 
       function claimScope(owner) {
@@ -11805,16 +11946,18 @@ function rememberShowHidden(value) {
         return scope;
       }
 
-      function takeSeed(normalized) {
+      function takeSeed(normalized, sessionCwd) {
         // DSH may keep the drive letter ("D:\data\x.md") or drop it
         // ("\data\x.md"); both spellings have to be tried against the roots.
         var candidates = [normalized];
         var stripped = normalized.replace(/^[A-Za-z]:/, '');
         if (stripped !== normalized && stripped.charAt(0) === '/') candidates.push(stripped);
         return workspaceIndex().then(function (index) {
+          var here = sessionWorkspaceOf(index, sessionCwd);
+          var preferredHost = here && here.hostId ? String(here.hostId) : '';
           var found = null;
           for (var cursor = 0; cursor < candidates.length && !found; cursor += 1) {
-            var owner = ownerOfPath(index, candidates[cursor]);
+            var owner = ownerOfPath(index, candidates[cursor], preferredHost);
             if (owner) found = { owner: owner, absolute: candidates[cursor] };
           }
           if (!found) {
@@ -11823,7 +11966,7 @@ function rememberShowHidden(value) {
             var outside = candidates[0];
             if (!outsideOpenable(outside)) return false;
             var sessionId = currentSessionId();
-            var cwd = sessionCwdOf(sessionId);
+            var cwd = String(sessionCwd || '') || sessionCwdOf(sessionId);
             if (cwd === '') return false;
             return scanReferenceScope(cwd, '').then(function (scoped) {
               if (!scoped || !scoped.root) return false;
@@ -11877,7 +12020,8 @@ function rememberShowHidden(value) {
           if (normalized.charAt(0) !== '/' && /^[A-Za-z]:\//.test(normalized) === false) {
             return original.apply(sidebar, arguments);
           }
-          takeSeed(normalized).then(function (claimed) {
+          var seedCwd = scope && typeof scope.cwd === 'string' ? scope.cwd : '';
+          takeSeed(normalized, seedCwd).then(function (claimed) {
             if (!claimed) original.call(sidebar, seed, scope);
           }, function () { original.call(sidebar, seed, scope); });
           return undefined;
@@ -11891,7 +12035,8 @@ function rememberShowHidden(value) {
             var normalizedFile = typeof path === 'string' ? path.split(String.fromCharCode(92)).join('/') : '';
             var rooted = normalizedFile !== '' && (normalizedFile.charAt(0) === '/' || /^[A-Za-z]:\//.test(normalizedFile));
             if (!rooted) return openFileOriginal.apply(sidebar, args);
-            takeSeed(normalizedFile).then(function (claimed) {
+            var fileCwd = scope && typeof scope.cwd === 'string' ? scope.cwd : '';
+            takeSeed(normalizedFile, fileCwd).then(function (claimed) {
               if (!claimed) openFileOriginal.apply(sidebar, args);
             }, function () { openFileOriginal.apply(sidebar, args); });
             return undefined;

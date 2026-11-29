@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+- **Working outside the workspace is now readable, not truncated**: the read-only tab pages through a file
+  256 KiB at a time ("Load more" continues where the last window stopped), the footer shows "Showing X of Y"
+  plus the remote mtime, and it offers "Reload" and "Copy absolute address". Hitting the 4 MB ceiling says so
+  and points at downloading the file. Before this, only the first window was reachable and the banner
+  reported the file size as if it were what had been shown.
+- **A full tab table no longer swallows the click**: file slots went from 12 to 24, and once they are all
+  taken a chat link is claimed instead of landing on the native "file not found" page (`slotFull`). Slot
+  recycling is not possible on this platform: the sidebar binds a tab kind to one tab for good, a closed kind
+  cannot be reopened, and `updateTab` repoints the address without re-rendering the plugin view.
+- **Two roots with the same tail no longer steal each other's links**: a chat link is matched against the
+  session's own host first, then against the longest prefix.
+- **The directory toolbar reads well with a screen reader**: its 12 icon buttons mirror their `title` into
+  `aria-label`.
+- **Host**: `fs.readOutside` accepts `offset` and reports `returned` (paged reads), and `lib/ssh.js`'s
+  `readFile` can start anywhere in the file.
+
 ## 0.31.0 — 2026-11-28
 
 - Closing a chat-linked tab no longer brings it back, and activating another native tab no longer

@@ -1,5 +1,19 @@
 # Manual verification checklist
 
+## 工作区外的只读视图与标签位（未发布）
+
+1. 联动工作区根目录在 `/shared_data_ssd1/huangjh`，准备一个 `/shared_data_hdd1/huangjh/big.jsonl`（≥ 300 KB，
+   且已在「额外根目录」里允许）：在会话里点它的链接 → 出现「工作区外」只读标签。
+2. 首屏显示 256 KB，页脚为「已显示 256 KB，共 374 KB」+「修改于 …」；点「加载更多」→ 显示全部、
+   页脚变成「已显示 374 KB，共 374 KB」且按钮消失。
+3. 点「重新加载」→ 回到首屏；点「复制绝对地址」→ 剪贴板里是完整远端路径，页脚出现「已复制：…」。
+4. 打开超过 4 MB 的工作区外文件：走到底后提示已达读取上限，不再无限追加。
+5. 依次点开 25 条不同的聊天文件链接：前 24 条各占一个文件标签；第 25 条不会出现原生「文件不存在」页
+   （点击被接管，但没有空位可放）。
+6. 目录栏悬停任意图标按钮：`aria-label` 与可见提示一致（读屏可念出）。
+7. 两个工作区根目录尾段同名（如都是 `/x/huangjh`）时，点其中一个会话里的链接应落回该会话自己的主机。
+
+
 Host code (lib/) reloads live with `plugin_manager set_plugin include:linked-workspace-ui`; client changes load with **应用 → 重新加载界面** (a full restart is only needed after re-installing the package). Then verify:
 
 ## 工作区外的聊天链接（未发布）

@@ -855,6 +855,30 @@ async function main() {
     assert.equal(wroteOutside.created, true, 'writing a new outside file reports created')
     const readOutside = await ok('fs.readOutside', { linkedId: link.id, path: outsidePath })
     assert.match(readOutside.content, /outside/, 'the outside file reads back')
+    // Paging: the view asks for the next window with the byte it stopped at, so
+    // a big artefact is readable in pieces instead of one truncated shot.
+    const pagedBody = Array.from({ length: 400 }, (_, index) => `line ${index} ${'x'.repeat(40)}`).join('\n')
+    await ok('fs.writeOutside', { linkedId: link.id, path: `${outsidePath}.big`, content: pagedBody })
+    const firstPage = await ok('fs.readOutside', { linkedId: link.id, path: `${outsidePath}.big`, maxBytes: 4096 })
+    assert.equal(firstPage.offset, 0, 'the first page starts at byte 0')
+    assert.equal(firstPage.returned, 4096, 'the first page returns the window it was asked for')
+    assert.equal(firstPage.truncated, true, 'the first page reports more to come')
+    const secondPage = await ok('fs.readOutside', {
+      linkedId: link.id,
+      path: `${outsidePath}.big`,
+      maxBytes: 4096,
+      offset: firstPage.returned,
+    })
+    assert.equal(secondPage.offset, 4096, 'the second page starts where the first stopped')
+    assert.notEqual(secondPage.content, firstPage.content, 'the second page is a different window')
+    const tailPage = await ok('fs.readOutside', {
+      linkedId: link.id,
+      path: `${outsidePath}.big`,
+      maxBytes: 4096,
+      offset: firstPage.size - 10,
+    })
+    assert.equal(tailPage.truncated, false, 'the last page reports no more to come')
+    assert.equal(tailPage.offset + tailPage.returned, firstPage.size, 'offset + returned lands on the file size')
     const listedOutside = await ok('fs.listOutside', { linkedId: link.id, path: outsideRoot })
     assert.ok(
       listedOutside.entries.some((entry) => entry.name === `dshrw-outside-${SUFFIX}.txt`),
