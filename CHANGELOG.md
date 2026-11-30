@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- **工作区外的文件终于能拿出来、图片也能看了**：只读标签的工具栏多了「下载到默认文件夹」（落到
+  `~/Downloads`，文件名重名自动加序号），工作区外的 PNG/JPEG/GIF/WebP 等直接在面板里内联预览 ——
+  这两条正是原先「文件过大请下载」「二进制文件无法预览」两句提示指向、却无处可去的死路。
+- **读取上限与二进制的说明不再指向空气**：到达 4 MB 上限或遇到不支持的类型时，同一排按钮里就有下载。
+- **一页 1 MB**：4.6 MB 的文件从「14 次点击」变成 5 次；上限仍是 4 MB，DOM 不会失控。
+- **标签位排满会说明原因**：24 个位置全被占用时给一条提示，不再让点击无声消失。
+- **内容搜索可以覆盖额外根目录**：搜索栏多一个「＋/」开关（最多 5 个前缀），命中行以根目录名作前缀，
+  点一下照样落进工作区外的只读标签。默认关闭，不开就不影响原有搜索速度。
+- **Host**：新增 `fs.downloadOutside`、`media.readOutside`；`fs.grep` 新增 `includeOutside`，
+  结果条目带 `outsideRoot`。
+
 ## 0.32.0 — 2026-11-29
 
 - **Working outside the workspace is now readable, not truncated**: the read-only tab pages through a file

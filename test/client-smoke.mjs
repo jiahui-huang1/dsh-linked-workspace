@@ -129,6 +129,10 @@ assert.match(bundleSource, /openFileOriginal/, 'references that open through ope
 assert.match(bundleSource, /outsideLoadMore/, 'the outside view can page past the first window')
 assert.match(bundleSource, /sessionWorkspaceOf/, 'a chat link prefers the root on the session own host')
 assert.match(bundleSource, /slotFull/, 'a full slot table is reported instead of showing the wrong file')
+assert.match(bundleSource, /fs\.downloadOutside/, 'an outside file can be downloaded, not only read')
+assert.match(bundleSource, /media\.readOutside/, 'an outside image is previewed instead of labelled binary')
+assert.match(bundleSource, /includeOutside/, 'the content search can reach the extra roots')
+assert.match(bundleSource, /tabsFull/, 'a full slot table explains itself')
 
 // The two halves must agree, or a freshly restarted DSH greets the user with
 // the "the plugin host is still running older code" banner even though nothing

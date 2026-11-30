@@ -196,6 +196,8 @@ window.__ModuleLoader__.load({
     // screen). A full table is therefore reported as "full" and the caller
     // falls back, instead of showing the wrong file under a new title.
     var slotFull = false;
+    // Set by the directory panel so a swallowed click can explain itself.
+    var slotFullNotice = null;
 
     function remoteFileSlotFor(key) {
       slotFull = false;
@@ -529,6 +531,7 @@ window.__ModuleLoader__.load({
       searchScopeHere: '只搜当前目录',
       searchIncludeIgnored: '连通常忽略的目录一起搜（.git 仍然排除）',
       searchFilesOnly: '只列文件名（不显示命中行）',
+      searchOutside: '连额外根目录一起搜（最多 5 个）',
       searchStop: '停止',
       searchStats: '扫描 {{files}} 个文件 · {{size}}',
       searchStatsSkipped: '跳过 {{count}} 个',
@@ -687,6 +690,9 @@ window.__ModuleLoader__.load({
       outsideShown: '已显示 {{shown}}，共 {{total}}',
       outsideMtime: '修改于 {{when}}',
       outsideCeiling: '已达到 {{size}} 的读取上限，剩下的内容请下载后查看。',
+      outsideDownload: '下载到默认文件夹',
+      outsideDownloaded: '已下载到 {{path}}',
+      tabsFull: '文件标签位已满（{{count}} 个）。先关掉一个再点。',
     linkOutside: '这个链接指向工作区之外，没有打开：{{path}}',
     linkFolder: '这是文件夹链接，这里只打开文件：{{path}}',
       linkedTitle: '联动工作区',
@@ -1145,6 +1151,7 @@ window.__ModuleLoader__.load({
       searchScopeHere: 'Current folder only',
       searchIncludeIgnored: 'Also search usually ignored folders (.git stays out)',
       searchFilesOnly: 'List file names only (no matching lines)',
+      searchOutside: 'Also search the extra roots (up to 5)',
       searchStop: 'Stop',
       searchStats: 'Scanned {{files}} files · {{size}}',
       searchStatsSkipped: '{{count}} skipped',
@@ -1303,6 +1310,9 @@ window.__ModuleLoader__.load({
       outsideShown: 'Showing {{shown}} of {{total}}',
       outsideMtime: 'Modified {{when}}',
       outsideCeiling: 'Reached the {{size}} reading ceiling; download the file for the rest.',
+      outsideDownload: 'Download to the default folder',
+      outsideDownloaded: 'Saved to {{path}}',
+      tabsFull: 'Every file tab is in use ({{count}}). Close one and try again.',
     linkOutside: 'That link points outside the workspace, so it was left alone: {{path}}',
     linkFolder: 'That link is a folder; only files open here: {{path}}',
       linkedTitle: 'Linked workspaces',
@@ -2290,6 +2300,7 @@ window.__ModuleLoader__.load({
       '.rw-doc-body{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:auto;padding:10px}',
       '.rw-outside-actions{display:flex;flex-direction:column;gap:8px;padding:4px 0}',
       '.rw-outside-footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0 2px;border-top:1px solid var(--dsw-alias-border-l1);margin-top:8px;flex:none}',
+      '.rw-outside-image{display:block;max-width:100%;max-height:100%;margin:0 auto;object-fit:contain}',
       '.rw-outside-text{margin:0;font-family:var(--dsw-alias-font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-word;flex:1 1 auto;min-height:0}',
       '.rw-doc-textarea{width:100%;min-height:260px;flex:1 1 auto;resize:none;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:10px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:12.5px/18px ui-monospace,"Cascadia Code",Consolas,monospace;outline:none;box-sizing:border-box}',
       '.rw-doc-preview{max-width:920px;margin:0 auto;color:var(--dsw-alias-label-primary);font-size:14px;line-height:1.65;overflow-wrap:anywhere}',
@@ -6358,6 +6369,9 @@ function rememberShowHidden(value) {
       var searchFilesOnlyState = useState(false);
       var searchFilesOnly = searchFilesOnlyState[0];
       var setSearchFilesOnly = searchFilesOnlyState[1];
+      var searchOutsideState = useState(false);
+      var searchOutside = searchOutsideState[0];
+      var setSearchOutside = searchOutsideState[1];
       var searchStatsState = useState(null);
       var searchStats = searchStatsState[0];
       var setSearchStats = searchStatsState[1];
@@ -6952,6 +6966,13 @@ function rememberShowHidden(value) {
       // a tab that could only fail with lstat). Re-stat the open pane files
       // whenever the trees are force-refreshed and drop the ones that are gone,
       // so the panel heals itself instead of waiting for a read to fail.
+      useEffect(function () {
+        slotFullNotice = function () {
+          showNotice('info', t('tabsFull', { count: String(FILE_SLOT_COUNT) }));
+        };
+        return function () { slotFullNotice = null; };
+      }, [t, locale]);
+
       var openFileKeys = openFiles.map(function (file) { return file.key; }).join('|');
       var staleProbeRef = useRef(0);
       function probeOpenFiles() {
@@ -8135,6 +8156,7 @@ function rememberShowHidden(value) {
             extra.ignoreCase = !searchCase;
             extra.regex = searchRegex;
             extra.includeIgnored = searchIncludeIgnored;
+            extra.includeOutside = searchOutside;
             extra.resultMode = searchFilesOnly ? 'files' : 'lines';
             // One job id per sweep so 「停止」 can cancel it on the Host.
             jobId = 'grep-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
@@ -8167,7 +8189,14 @@ function rememberShowHidden(value) {
             if (contentMode) setSearchStats(stats);
             setSearch({
               loading: false,
-              remote: results[0] && results[0].entries ? results[0].entries : [],
+              // A hit outside the workspace gets its root as a prefix: otherwise
+              // two files with the same name are indistinguishable, and the row
+              // is the only place the user can see where it came from.
+              remote: (results[0] && results[0].entries ? results[0].entries : []).map(function (entry) {
+                if (!entry || !entry.outsideRoot) return entry;
+                var tail = String(entry.outsideRoot).replace(/\/+$/, '').split('/').pop() || entry.outsideRoot;
+                return Object.assign({}, entry, { relative: tail + '/' + String(entry.relative || '') });
+              }),
               local: results[1] && results[1].entries ? results[1].entries : [],
               truncated: Boolean((results[0] && results[0].truncated) || (results[1] && results[1].truncated)),
               truncatedReason: (results[0] && results[0].truncatedReason) || (results[1] && results[1].truncatedReason) || '',
@@ -8176,7 +8205,7 @@ function rememberShowHidden(value) {
           });
         }, 320);
         return function () { alive = false; clearTimeout(timer); };
-      }, [searchOpen, searchQuery, selectedKey, version, searchMode, searchCase, searchRegex, searchHere, searchIncludeIgnored, searchFilesOnly]);
+      }, [searchOpen, searchQuery, selectedKey, version, searchMode, searchCase, searchRegex, searchHere, searchIncludeIgnored, searchFilesOnly, searchOutside]);
 
       if (!selected) {
       return h('div', { className: 'rw-workbench rw-workspace', ref: workbenchRef },
@@ -8214,6 +8243,19 @@ function rememberShowHidden(value) {
           hasLocal: selected.kind === 'linked',
           showHidden: showHidden,
           onOpen: function (side, filePath, entry) {
+            if (entry && entry.outsideRoot) {
+              // Outside the workspace: the claim turns this into the read-only
+              // outside tab, the only view that can show such a path.
+              var service = sidebarService(ctx);
+              if (service && typeof service.openTab === 'function') {
+                var snapshot = typeof service.getSnapshot === 'function' ? service.getSnapshot() : null;
+                service.openTab(
+                  { type: 'editor', path: filePath, title: basename(filePath) },
+                  snapshot && snapshot.sessionId ? { sessionId: snapshot.sessionId } : {},
+                );
+              }
+              return;
+            }
             var line = entry && Number(entry.line) ? Number(entry.line) : 0;
             openByMode(side, filePath, line > 0 ? { pinned: true, line: line } : undefined);
           },
@@ -8477,6 +8519,13 @@ function rememberShowHidden(value) {
                   'aria-pressed': searchFilesOnly ? 'true' : 'false',
                   onClick: function () { setSearchFilesOnly(!searchFilesOnly); },
                 }, IconFile(11)),
+                h('button', {
+                  type: 'button',
+                  className: 'rw-chip-btn' + (searchOutside ? ' is-on' : ''),
+                  title: t('searchOutside'),
+                  'aria-pressed': searchOutside ? 'true' : 'false',
+                  onClick: function () { setSearchOutside(!searchOutside); },
+                }, '＋/'),
                 search.loading && searchJobRef.current !== ''
                   ? h('button', {
                     type: 'button',
@@ -8602,8 +8651,12 @@ function rememberShowHidden(value) {
       var setNote = noteRef[1];
       // One page per click keeps a 200 MB log from freezing the tab, and the
       // ceiling keeps the DOM bounded even if someone keeps clicking.
-      var PAGE_BYTES = 256 * 1024;
+      var PAGE_BYTES = 1024 * 1024;
       var CEILING_BYTES = 4 * 1024 * 1024;
+      var isImage = /\.(?:png|jpe?g|gif|webp|bmp|ico|avif|svg)$/i.test(filePath);
+      var imageState = useState({ loading: isImage, error: null, data: null });
+      var image = imageState[0];
+      var setImage = imageState[1];
 
       function read(from, append) {
         var start = Math.max(0, Number(from) || 0);
@@ -8631,6 +8684,19 @@ function rememberShowHidden(value) {
 
       useEffect(function () { read(0, false); }, [filePath, scope.kind, scope.id]);
 
+      useEffect(function () {
+        if (!isImage) return undefined;
+        var alive = true;
+        setImage({ loading: true, error: null, data: null });
+        apiCall('media.readOutside', Object.assign({ path: filePath }, scopeParams(scope)))
+          .then(function (result) {
+            if (alive) setImage({ loading: false, error: null, data: result });
+          }, function (error) {
+            if (alive) setImage({ loading: false, error: error, data: null });
+          });
+        return function () { alive = false; };
+      }, [filePath, scope.kind, scope.id, isImage]);
+
       function loadMore() {
         if (!load.data || load.more) return;
         read(Number(load.data.next) || 0, true);
@@ -8645,6 +8711,22 @@ function rememberShowHidden(value) {
             }).catch(function () {});
           }
         } catch (error) { /* clipboard unavailable */ }
+      }
+
+      function download() {
+        if (busy) return;
+        setBusy(true);
+        setNote('');
+        apiCall('fs.downloadOutside', Object.assign({ path: filePath }, scopeParams(scope))).then(function (result) {
+          setBusy(false);
+          var saved = result && result.path ? String(result.path) : '';
+          setNote(t('outsideDownloaded', { path: saved }));
+        }, function (error) {
+          setBusy(false);
+          setLoad(function (previous) {
+            return { loading: false, more: false, error: error, data: previous.data };
+          });
+        });
       }
 
       function addRoot() {
@@ -8674,6 +8756,12 @@ function rememberShowHidden(value) {
           'aria-label': t('outsideCopyPath'),
           onClick: copyPath,
         }, t('outsideCopyPath')),
+        h('button', {
+          className: 'rw-btn rw-btn-sm',
+          title: t('outsideDownload'),
+          'aria-label': t('outsideDownload'),
+          onClick: download,
+        }, t('outsideDownload')),
         h('button', {
           className: 'rw-btn rw-btn-sm',
           title: t('outsideReload'),
@@ -8715,11 +8803,24 @@ function rememberShowHidden(value) {
           Boolean(data.truncated) && !canMore
             ? h('span', { className: 'rw-hint' }, t('outsideCeiling', { size: formatBytes(CEILING_BYTES) }))
             : null);
-        body = h('div', { className: 'rw-doc-body' },
-          data.binary
-            ? h('div', { className: 'rw-outside-actions' }, h('div', { className: 'rw-hint' }, t('outsideBinary', { size: formatBytes(total) })))
-            : h('pre', { className: 'rw-outside-text' }, typeof data.content === 'string' ? data.content : ''),
-          footer);
+        if (isImage) {
+          var picture = image.error
+            ? h('div', { className: 'rw-outside-actions' }, h(Banner, { kind: 'warn' }, messageOf(image.error, t, locale)))
+            : image.data
+              ? h('img', {
+                className: 'rw-outside-image',
+                alt: basename(filePath),
+                src: 'data:' + String(image.data.mime || 'application/octet-stream') + ';base64,' + String(image.data.base64 || ''),
+              })
+              : h('div', { className: 'rw-doc-loading' }, h('div', { className: 'rw-spinner' }), h('span', null, t('loading')));
+          body = h('div', { className: 'rw-doc-body' }, picture, footer);
+        } else {
+          body = h('div', { className: 'rw-doc-body' },
+            data.binary
+              ? h('div', { className: 'rw-outside-actions' }, h('div', { className: 'rw-hint' }, t('outsideBinary', { size: formatBytes(total) })))
+              : h('pre', { className: 'rw-outside-text' }, typeof data.content === 'string' ? data.content : ''),
+            footer);
+        }
       }
       return h('div', { className: 'rw-editor-pane' }, toolbar, body);
     }
@@ -11928,7 +12029,11 @@ function rememberShowHidden(value) {
         var scope = sessionId !== '' ? { sessionId: sessionId } : {};
         var opened = openOutsideFileTab(sidebar, scope, scoped, absolute) === true;
         // With every slot busy the click is claimed but has nowhere to land: the
-        // native viewer would only show "file not found", so report it as handled.
+        // native viewer would only show "file not found", so report it as handled
+        // and let the panel say why nothing opened.
+        if (!opened && slotFull === true && typeof slotFullNotice === 'function') {
+          try { slotFullNotice(); } catch (error) { /* the panel may be gone */ }
+        }
         return opened || slotFull === true;
       }
 

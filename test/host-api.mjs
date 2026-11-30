@@ -889,6 +889,39 @@ async function main() {
       outsideAudit.some((line) => line.includes(outsidePath)),
       'every outside access lands in outside-audit.jsonl',
     )
+    // 13a5e. Outside files can be downloaded and images can be previewed, and the
+    // content search reaches the extra roots when asked.
+    const outsideDownload = await ok('fs.downloadOutside', { linkedId: link.id, path: outsidePath })
+    assert.ok(typeof outsideDownload.path === 'string' && downloaded.path.length > 0, 'downloadOutside names the local file')
+    assert.ok(outsideDownload.path.includes('dshrw-outside-'), 'the downloaded name follows the remote one')
+    // The type comes from the extension, so a tiny text payload under .png is
+    // enough to exercise the media path (the bytes are checked separately below).
+    const imagePath = `${outsideRoot}/dshrw-outside-${SUFFIX}.png`
+    await ok('fs.writeOutside', { linkedId: link.id, path: imagePath, content: 'png payload ' + SUFFIX })
+    const image = await ok('media.readOutside', { linkedId: link.id, path: imagePath })
+    assert.equal(image.mime, 'image/png', 'readOutside reports the image type')
+    assert.equal(
+      Buffer.from(image.base64, 'base64').length,
+      image.size,
+      'the inline payload covers the whole file',
+    )
+    await fail('media.readOutside', { linkedId: link.id, path: outsidePath }, 400)
+    const outsideHit = await ok('fs.grep', {
+      linkedId: link.id,
+      query: 'outside',
+      includeOutside: true,
+      maxResults: 50,
+    })
+    assert.ok(
+      outsideHit.entries.some((entry) => entry.outsideRoot === outsideRoot),
+      'includeOutside folds the extra roots into the results',
+    )
+    const insideHit = await ok('fs.grep', { linkedId: link.id, query: 'outside', maxResults: 50 })
+    assert.ok(
+      !insideHit.entries.some((entry) => entry.outsideRoot),
+      'the extra roots stay out of the default sweep',
+    )
+
     await ok('settings.update', { extraRoots: [] })
     await fail('fs.writeOutside', { linkedId: link.id, path: outsidePath, content: 'nope' }, 400)
 
