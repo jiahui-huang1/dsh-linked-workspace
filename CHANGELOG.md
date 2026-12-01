@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.34.0 — 2026-12-01
 
 - **工作区外下载不会再点出两份**：下载期间按钮变成「下载中…」并禁用，结束后恢复；下载完成的页脚多一个
   「打开所在文件夹」，直接定位到刚保存的文件（Host 新增 `local.reveal`，Windows 用 `explorer /select,`）。
