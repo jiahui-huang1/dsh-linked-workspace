@@ -921,6 +921,28 @@ async function main() {
       !insideHit.entries.some((entry) => entry.outsideRoot),
       'the extra roots stay out of the default sweep',
     )
+    // 13a5f. The sweep honours "only this folder" per root, and the inline image
+    // cap keeps a base64 copy out of memory.
+    await ok('fs.writeOutside', {
+      linkedId: link.id,
+      path: `${outsideRoot}/dshrw-deep-${SUFFIX}/deep.txt`,
+      content: 'needle-outside deep' + SUFFIX,
+    })
+    const scopedOutside = await ok('fs.grep', {
+      linkedId: link.id,
+      query: 'needle-outside',
+      includeOutside: true,
+      path: `dshrw-deep-${SUFFIX}`,
+      maxResults: 20,
+    })
+    assert.ok(
+      scopedOutside.entries.some((entry) => entry.relative.startsWith(`dshrw-deep-${SUFFIX}/`)),
+      'the outside sweep searches the same relative folder under each root',
+    )
+    assert.equal(typeof scopedOutside.outsideRoots, 'number', 'the answer says how many roots were swept')
+
+    await fail('local.reveal', { path: 'not/absolute' }, 400)
+    await fail('local.reveal', { path: '' }, 400)
 
     await ok('settings.update', { extraRoots: [] })
     await fail('fs.writeOutside', { linkedId: link.id, path: outsidePath, content: 'nope' }, 400)

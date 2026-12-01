@@ -691,6 +691,10 @@ window.__ModuleLoader__.load({
       outsideMtime: '修改于 {{when}}',
       outsideCeiling: '已达到 {{size}} 的读取上限，剩下的内容请下载后查看。',
       outsideDownload: '下载到默认文件夹',
+      outsideDownloading: '下载中…',
+      outsideReveal: '打开所在文件夹',
+      imageBroken: '图片数据无法解码，请下载后查看。',
+      searchOutsideDropped: '还有 {{count}} 个额外根目录没有扫（上限 5 个）。',
       outsideDownloaded: '已下载到 {{path}}',
       tabsFull: '文件标签位已满（{{count}} 个）。先关掉一个再点。',
     linkOutside: '这个链接指向工作区之外，没有打开：{{path}}',
@@ -1311,6 +1315,10 @@ window.__ModuleLoader__.load({
       outsideMtime: 'Modified {{when}}',
       outsideCeiling: 'Reached the {{size}} reading ceiling; download the file for the rest.',
       outsideDownload: 'Download to the default folder',
+      outsideDownloading: 'Downloading…',
+      outsideReveal: 'Open the folder',
+      imageBroken: 'The image data could not be decoded; download it instead.',
+      searchOutsideDropped: '{{count}} more extra roots were left out (the sweep stops at 5).',
       outsideDownloaded: 'Saved to {{path}}',
       tabsFull: 'Every file tab is in use ({{count}}). Close one and try again.',
     linkOutside: 'That link points outside the workspace, so it was left alone: {{path}}',
@@ -2300,6 +2308,7 @@ window.__ModuleLoader__.load({
       '.rw-doc-body{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:auto;padding:10px}',
       '.rw-outside-actions{display:flex;flex-direction:column;gap:8px;padding:4px 0}',
       '.rw-outside-footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0 2px;border-top:1px solid var(--dsw-alias-border-l1);margin-top:8px;flex:none}',
+      '.rw-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:70;max-width:70vw;padding:8px 14px;border-radius:8px;background:var(--dsw-alias-bg-layer-3,#2c2c2e);color:var(--dsw-alias-label-primary);box-shadow:0 8px 24px rgba(0,0,0,.28);font-size:12px;line-height:18px}',
       '.rw-outside-image{display:block;max-width:100%;max-height:100%;margin:0 auto;object-fit:contain}',
       '.rw-outside-text{margin:0;font-family:var(--dsw-alias-font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-word;flex:1 1 auto;min-height:0}',
       '.rw-doc-textarea{width:100%;min-height:260px;flex:1 1 auto;resize:none;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:10px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:12.5px/18px ui-monospace,"Cascadia Code",Consolas,monospace;outline:none;box-sizing:border-box}',
@@ -4931,6 +4940,9 @@ window.__ModuleLoader__.load({
         state.loading ? h('div', { className: 'rw-hint-row' }, Spinner(12), t('loading')) : null,
         !state.loading && total === 0 ? h('div', { className: 'rw-hint-row' }, t('searchEmpty')) : null,
         !state.loading && state.truncated ? h('div', { className: 'rw-hint-row' }, t(reasonKey)) : null,
+        !state.loading && Number(state.outsideDropped) > 0
+          ? h('div', { className: 'rw-hint-row' }, t('searchOutsideDropped', { count: String(state.outsideDropped) }))
+          : null,
         groups.map(function (group) {
           if (group.entries.length === 0) return null;
           return h('div', { key: group.side, className: 'rw-change-group' },
@@ -5140,6 +5152,17 @@ window.__ModuleLoader__.load({
     // F6: the settings page can replay the card, so the flag is cleared and an
     // event wakes the overlay instead of the user hunting for local storage.
     var WELCOME_EVENT = 'dsh-linked-workspace:welcome-open';
+  var TOAST_EVENT = 'dsh-linked-workspace:toast';
+
+  // A one-line message for things that happen outside any panel (a chat link
+  // with every file slot taken, for instance).
+  function notifyToast(key, vars) {
+    try {
+      window.dispatchEvent(new CustomEvent(TOAST_EVENT, { detail: { key: key, vars: vars || {} } }));
+    } catch (error) {
+      /* no window (tests) */
+    }
+  }
 var SHOW_HIDDEN_KEY = 'dsh-linked-workspace:show-hidden';
 
 function readShowHidden() {
@@ -5211,7 +5234,34 @@ function rememberShowHidden(value) {
         h('div', { className: 'rw-welcome-row-where' }, props.where));
     }
 
-    function WelcomeCard(props) {
+    function ToastHost(props) {
+    var locale = useLocale(props.ctx);
+    var t = useMemo(function () { return makeT(locale); }, [locale]);
+    var stateRef = useState(null);
+    var toast = stateRef[0];
+    var setToast = stateRef[1];
+
+    useEffect(function () {
+      function onToast(event) {
+        var detail = (event && event.detail) || {};
+        if (!detail.key) return;
+        setToast({ text: t(detail.key, detail.vars || {}), at: Date.now() });
+      }
+      window.addEventListener(TOAST_EVENT, onToast);
+      return function () { window.removeEventListener(TOAST_EVENT, onToast); };
+    }, [t]);
+
+    useEffect(function () {
+      if (!toast) return undefined;
+      var timer = setTimeout(function () { setToast(null); }, 5000);
+      return function () { clearTimeout(timer); };
+    }, [toast && toast.at]);
+
+    if (!toast) return null;
+    return h('div', { className: 'rw-toast', role: 'status', 'aria-live': 'polite' }, toast.text);
+  }
+
+  function WelcomeCard(props) {
       var locale = useLocale(props.ctx);
       var t = useMemo(function () { return makeT(locale); }, [locale]);
       var state = useState(function () { return !welcomeSeen(); });
@@ -8199,6 +8249,7 @@ function rememberShowHidden(value) {
               }),
               local: results[1] && results[1].entries ? results[1].entries : [],
               truncated: Boolean((results[0] && results[0].truncated) || (results[1] && results[1].truncated)),
+              outsideDropped: Number(results[0] && results[0].outsideDropped) || 0,
               truncatedReason: (results[0] && results[0].truncatedReason) || (results[1] && results[1].truncatedReason) || '',
               error: (results[0] && results[0].error) || (results[1] && results[1].error) || null,
             });
@@ -8625,7 +8676,13 @@ function rememberShowHidden(value) {
                     ? h('span', { className: 'rw-autopush-when' }, new Date(autoPush.lastPushAt).toLocaleTimeString())
                     : null)
                   : null,
-                h('button', { type: 'button', className: 'rw-icon-btn', title: t('toggleDirectory'), onClick: function () { setDirectoryOpen(false); } }, IconClose(11))),
+                h('button', {
+                  type: 'button',
+                  className: 'rw-icon-btn',
+                  title: t('toggleDirectory'),
+                  'aria-label': t('toggleDirectory'),
+                  onClick: function () { setDirectoryOpen(false); },
+                }, IconClose(11))),
               h('div', { className: 'rw-directory-body' }, body))
             : null),
         ctxMenu ? h(ContextMenu, { menu: ctxMenu, items: buildContextItems(ctxMenu), t: t, onClose: closeContextMenu }) : null,
@@ -8646,6 +8703,12 @@ function rememberShowHidden(value) {
       var busyRef = useState(false);
       var busy = busyRef[0];
       var setBusy = busyRef[1];
+      var downloadingRef = useState(false);
+      var downloading = downloadingRef[0];
+      var setDownloading = downloadingRef[1];
+      var savedRef = useState('');
+      var savedPath = savedRef[0];
+      var setSavedPath = savedRef[1];
       var noteRef = useState('');
       var note = noteRef[0];
       var setNote = noteRef[1];
@@ -8714,19 +8777,25 @@ function rememberShowHidden(value) {
       }
 
       function download() {
-        if (busy) return;
-        setBusy(true);
+        if (downloading) return;
+        setDownloading(true);
         setNote('');
         apiCall('fs.downloadOutside', Object.assign({ path: filePath }, scopeParams(scope))).then(function (result) {
-          setBusy(false);
+          setDownloading(false);
           var saved = result && result.path ? String(result.path) : '';
+          setSavedPath(saved);
           setNote(t('outsideDownloaded', { path: saved }));
         }, function (error) {
-          setBusy(false);
+          setDownloading(false);
           setLoad(function (previous) {
             return { loading: false, more: false, error: error, data: previous.data };
           });
         });
+      }
+
+      function revealSaved() {
+        if (savedPath === '') return;
+        apiCall('local.reveal', { path: savedPath }).catch(function () { /* the file manager may refuse */ });
       }
 
       function addRoot() {
@@ -8760,8 +8829,9 @@ function rememberShowHidden(value) {
           className: 'rw-btn rw-btn-sm',
           title: t('outsideDownload'),
           'aria-label': t('outsideDownload'),
+          disabled: downloading,
           onClick: download,
-        }, t('outsideDownload')),
+        }, t(downloading ? 'outsideDownloading' : 'outsideDownload')),
         h('button', {
           className: 'rw-btn rw-btn-sm',
           title: t('outsideReload'),
@@ -8796,6 +8866,12 @@ function rememberShowHidden(value) {
             ? h('span', { className: 'rw-hint' }, t('outsideMtime', { when: new Date(data.mtime).toLocaleString() }))
             : null,
           note ? h('span', { className: 'rw-hint' }, note) : null,
+          savedPath !== '' ? h('button', {
+            className: 'rw-btn rw-btn-sm rw-btn-ghost',
+            title: t('outsideReveal'),
+            'aria-label': t('outsideReveal'),
+            onClick: revealSaved,
+          }, t('outsideReveal')) : null,
           canMore
             ? h('button', { className: 'rw-btn rw-btn-sm', disabled: load.more, onClick: loadMore },
               load.more ? t('loading') : t('outsideLoadMore'))
@@ -8811,6 +8887,9 @@ function rememberShowHidden(value) {
                 className: 'rw-outside-image',
                 alt: basename(filePath),
                 src: 'data:' + String(image.data.mime || 'application/octet-stream') + ';base64,' + String(image.data.base64 || ''),
+                onError: function () {
+                  setImage({ loading: false, error: { code: 'FS_DECODE', message: t('imageBroken') }, data: null });
+                },
               })
               : h('div', { className: 'rw-doc-loading' }, h('div', { className: 'rw-spinner' }), h('span', null, t('loading')));
           body = h('div', { className: 'rw-doc-body' }, picture, footer);
@@ -12031,8 +12110,12 @@ function rememberShowHidden(value) {
         // With every slot busy the click is claimed but has nowhere to land: the
         // native viewer would only show "file not found", so report it as handled
         // and let the panel say why nothing opened.
-        if (!opened && slotFull === true && typeof slotFullNotice === 'function') {
-          try { slotFullNotice(); } catch (error) { /* the panel may be gone */ }
+        if (!opened && slotFull === true) {
+          if (typeof slotFullNotice === 'function') {
+            try { slotFullNotice(); } catch (error) { /* the panel may be gone */ }
+          } else {
+            notifyToast('tabsFull', { count: String(FILE_SLOT_COUNT) });
+          }
         }
         return opened || slotFull === true;
       }
@@ -12324,6 +12407,21 @@ function rememberShowHidden(value) {
         });
       } catch (error) {
         console.error('[dsh-linked-workspace] welcome card registration failed', error && error.message ? error.message : error);
+      }
+
+      try {
+        ctx.slots.inject('shell.overlay', function () {
+          return ctx.slots.register({
+            name: 'shell.overlay',
+            id: 'linked-workspace-toast',
+            order: 81,
+            label: function () { return makeT(readLocale(ctx))('tabsFull'); },
+          }, function (props) {
+            return h(ToastHost, Object.assign({}, props, { ctx: ctx }));
+          });
+        });
+      } catch (error) {
+        console.error('[dsh-linked-workspace] toast registration failed', error && error.message ? error.message : error);
       }
 
       try {

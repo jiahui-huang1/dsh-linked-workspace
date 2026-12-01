@@ -133,6 +133,9 @@ assert.match(bundleSource, /fs\.downloadOutside/, 'an outside file can be downlo
 assert.match(bundleSource, /media\.readOutside/, 'an outside image is previewed instead of labelled binary')
 assert.match(bundleSource, /includeOutside/, 'the content search can reach the extra roots')
 assert.match(bundleSource, /tabsFull/, 'a full slot table explains itself')
+assert.match(bundleSource, /function ToastHost/, 'a full table also speaks from the conversation, not only the panel')
+assert.match(bundleSource, /local\.reveal/, 'a finished download can open its folder')
+assert.match(bundleSource, /outsideDownloading/, 'a download shows it is running and cannot be started twice')
 
 // The two halves must agree, or a freshly restarted DSH greets the user with
 // the "the plugin host is still running older code" banner even though nothing
@@ -181,8 +184,13 @@ assert.equal(navIconNode.props.viewBox, '0 0 1024 1024', 'the settings glyph kee
 assert.equal(navIconNode.props.width, 16, 'the host size is honoured')
 assert.equal(navIconNode.props.height, 16)
 
-assert.equal(registered.overlays.length, 1, 'exactly one frame-wide overlay registered')
-const welcome = registered.overlays[0]
+assert.equal(registered.overlays.length, 2, 'both frame-wide overlays registered: the welcome card and the toast')
+const welcome = registered.overlays.find((entry) => entry.options.id === 'linked-workspace-welcome')
+const toast = registered.overlays.find((entry) => entry.options.id === 'linked-workspace-toast')
+assert.ok(welcome && toast, 'the welcome card and the toast are the two overlays')
+assert.equal(typeof toast.options.label, 'function')
+assert.match(toast.options.label(), /文件标签位已满/, 'the toast label explains a full table')
+assert.equal(typeof toast.component, 'function')
 assert.equal(welcome.options.name, 'shell.overlay')
 assert.equal(welcome.options.id, 'linked-workspace-welcome')
 assert.equal(typeof welcome.options.label, 'function')
@@ -272,7 +280,7 @@ assert.equal(orphan.settings.length, 1, 'the settings section still registers wi
 assert.equal(orphan.settings[0].options.id, 'linked-workspaces')
 assert.equal(orphan.icons.length, 1, 'the settings nav icon still registers without the sidebar')
 assert.equal(orphan.icons[0].options.id, 'linked-workspaces')
-assert.equal(orphan.overlays.length, 1, 'the welcome overlay still registers without the sidebar')
+assert.equal(orphan.overlays.length, 2, 'both overlays still register without the sidebar')
 assert.equal(orphan.menus.length, 0, 'no file menu rows are contributed any more')
 assert.equal(orphan.flows.length, 2, 'both directory flows still register without the sidebar')
 assert.equal(orphan.tabs.length, 0, 'no sidebar page is registered when the companion is absent')
