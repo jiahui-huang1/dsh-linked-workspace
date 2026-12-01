@@ -5901,7 +5901,7 @@ function rememberShowHidden(value) {
         sheet: rememberedView ? Number(rememberedView.sheet) || 0 : 0,
         slide: rememberedView ? Number(rememberedView.slide) || 0 : 0,
         updates: {}, pptxUpdates: {}, rotations: {}, deleted: {}, pdfLoading: false, notice: '', warn: '',
-        findOpen: false, findQuery: '', findIndex: 0,
+        findOpen: false, findQuery: '', findIndex: 0, findReplace: '',
       });
       var state = stateRef[0];
       var setState = stateRef[1];
@@ -6145,6 +6145,38 @@ function rememberShowHidden(value) {
         if (docTextareaRef.current) docTextareaRef.current.focus();
       }
 
+      // Same matching rule as docMatches: plain case-insensitive text, no
+      // regex, so the replacement stays predictable.
+      function replaceRange(text, at, length) {
+        return text.slice(0, at) + state.findReplace + text.slice(at + length);
+      }
+
+      function replaceDocCurrent() {
+        var matches = docMatches();
+        if (matches.length === 0) return;
+        var index = Math.min(Math.max(state.findIndex, 0), matches.length - 1);
+        var at = matches[index];
+        var nextText = replaceRange(state.text, at, state.findQuery.length);
+        patch({ text: nextText, dirty: true, html: '', findIndex: index });
+        var area = docTextareaRef.current;
+        if (area) {
+          area.focus();
+          var caret = at + state.findReplace.length;
+          area.setSelectionRange(caret, caret);
+        }
+      }
+
+      function replaceDocAll() {
+        var matches = docMatches();
+        if (matches.length === 0) return;
+        var text = state.text;
+        // Back to front: the earlier offsets stay valid while splicing.
+        for (var cursor = matches.length - 1; cursor >= 0; cursor -= 1) {
+          text = replaceRange(text, matches[cursor], state.findQuery.length);
+        }
+        patch({ text: text, dirty: true, html: '', findIndex: 0 });
+      }
+
       useEffect(function () {
         if (!settings.autoSave || !state.dirty || state.saving) return undefined;
         var timer = setTimeout(function () { saveRef.current(); }, 900);
@@ -6277,6 +6309,20 @@ function rememberShowHidden(value) {
                 })()),
               h('button', { type: 'button', className: 'rw-btn rw-btn-sm', title: t('findPrev'), onClick: function () { stepDocMatch(-1); } }, h('span', { style: { display: 'inline-flex', transform: 'rotate(180deg)' } }, IconChevron(12))),
               h('button', { type: 'button', className: 'rw-btn rw-btn-sm', title: t('findNext'), onClick: function () { stepDocMatch(1); } }, IconChevron(12)),
+              h('input', {
+                className: 'rw-input',
+                value: state.findReplace,
+                placeholder: t('replacePlaceholder'),
+                'aria-label': t('replacePlaceholder'),
+                spellCheck: false,
+                onChange: function (event) { patch({ findReplace: event.currentTarget.value }); },
+                onKeyDown: function (event) {
+                  if (event.key === 'Enter') { event.preventDefault(); replaceDocCurrent(); }
+                  if (event.key === 'Escape') { event.preventDefault(); closeDocFind(); }
+                },
+              }),
+              h('button', { type: 'button', className: 'rw-btn rw-btn-sm', disabled: docMatches().length === 0, onClick: replaceDocCurrent }, t('replaceOne')),
+              h('button', { type: 'button', className: 'rw-btn rw-btn-sm', disabled: docMatches().length === 0, onClick: replaceDocAll }, t('replaceAll')),
               h('button', { type: 'button', className: 'rw-icon-btn', title: t('close'), onClick: closeDocFind }, IconClose(12)))
               : null,
             h('textarea', {

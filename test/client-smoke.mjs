@@ -136,6 +136,7 @@ assert.match(bundleSource, /tabsFull/, 'a full slot table explains itself')
 assert.match(bundleSource, /function ToastHost/, 'a full table also speaks from the conversation, not only the panel')
 assert.match(bundleSource, /local\.reveal/, 'a finished download can open its folder')
 assert.match(bundleSource, /outsideDownloading/, 'a download shows it is running and cannot be started twice')
+assert.match(bundleSource, /replaceDocAll/, 'the markdown editor can replace every match, not only find')
 
 // The two halves must agree, or a freshly restarted DSH greets the user with
 // the "the plugin host is still running older code" banner even though nothing
