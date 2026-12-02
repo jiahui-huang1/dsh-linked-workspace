@@ -1,5 +1,18 @@
 # Manual verification checklist
 
+## 只读字节路由与真实渲染（未发布）
+
+1. 在联动工作区里放一张 PNG 与一张动图 GIF：在目录栏打开它们 → 图片正常显示、GIF 会动；状态栏不再显示 24 MB 上限相关的报错。
+2. 放一个 `page.html`（引用同目录 `style.css` 与 `img.png`）：打开后预览应带上样式与图片；点「编辑」改一行保存，刷新后仍是新内容。
+3. 打开一个 `.pdf`：默认是浏览器查看器（可选中文字、搜索、翻页），点工具栏「逐页视图」切回原来的页图模式（旋转/删页仍可用）。
+4. 打开 `.docx`/`.pptx`/`.xlsx`：默认直接显示 PDF 渲染结果（`‹ 页码 ›` 在「逐页视图」下出现）；同一文件再开一次应在 1 秒内出图。
+5. 旧格式：把 `probe.docx` 改名为 `probe.doc` 或复制为 `.odt`，打开后仍应渲染（类型表已含 `.doc/.odt` 等）。
+6. Markdown 里写 `![shot](img.png)`：预览中图片正常显示（相对路径已重写到字节路由）。
+7. 安全：在浏览器地址栏把路由改成 `…/fs/linked/<id>/remote/../../etc/passwd` → 应返回 400/404，不泄露任何文件；
+   对同一路由发 `POST` → 405。
+8. 本地文件：在联动工作区的本地目录里放一张图，用本地标签打开 → 正常显示；把地址改成 `C:\Windows\win.ini` → 400。
+
+
 ## Office 渲染预览与 HTML 编辑（未发布）
 
 1. **准备**：本机需装 LibreOffice（`C:\Program Files\LibreOffice\program\soffice.exe`）。没有时打开 Office 文件应显示

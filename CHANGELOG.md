@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+- **One type table for every document family**: `.docx`/`.doc`/`.odt`, `.xlsx`/`.xls`/`.ods`, `.pptx`/`.ppt`/`.odp`
+  are all "office" now. The legacy binary formats go through LibreOffice for text extraction as well, so `read_doc`
+  and the preview no longer refuse them.
+- **A read-only byte route**: `GET /dsh-linked-workspace/fs/linked/<id>/remote/…`, `…/local/…` and
+  `/fs/remote/<id>/…` serve files straight from the workspace (Range, `content-length`, `nosniff`,
+  `Cache-Control: no-store`, and `Content-Security-Policy: sandbox` for HTML/SVG). Paths are re-encoded per
+  segment and escapes are refused.
+- **Images are streamed, not embedded**: the image tab loads through the route, so the 24 MB inline cap and the
+  base64 copy are gone and animated GIF/SVG work again.
+- **HTML preview loads the real file**: the iframe now has a `src` (still `sandbox="allow-scripts"`), so relative
+  css/js/img resolve. Source editing and `expectedMtime` saving are unchanged.
+- **PDF opens in the browser's viewer** (selection, search, outline, zoom) instead of a page image; the old
+  page-by-page view with rotate/delete stays one click away.
+- **Office documents are framed from the converted PDF**: new `docs.officePdf { path }` returns
+  `/dsh-linked-workspace/cache/<sha1>.pdf` plus the page count, backed by the existing content-hash cache.
+  Machines without LibreOffice fall back to the per-page raster path.
+- **Markdown relative images work**: `docs.mdPreview` rewrites relative `img src` to the byte route, and the
+  preview cache key now includes the document path (the same text in two folders renders differently).
+- **Host**: `apiRevision` 17 → 18.
+
 ## 0.34.1 — 2026-12-02
 
 - **Word / Excel / PowerPoint 现在能直接看了**：文档面板不再把 .docx/.xlsx/.pptx 拆成段落、单元格、文字块来编辑，

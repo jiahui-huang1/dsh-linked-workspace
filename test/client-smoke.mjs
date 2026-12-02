@@ -139,6 +139,9 @@ assert.match(bundleSource, /outsideDownloading/, 'a download shows it is running
 assert.match(bundleSource, /replaceDocAll/, 'the markdown editor can replace every match, not only find')
 assert.match(bundleSource, /docs\.officePage/, 'Word, Excel and PowerPoint render through the office pipeline')
 assert.match(bundleSource, /rw-html-source/, 'an HTML page can be edited, not only previewed')
+assert.match(bundleSource, /function rawFileUrl/, 'documents and images are served by the read-only byte route')
+assert.match(bundleSource, /rw-doc-frame/, 'PDF and Office open in the browser viewer, not as page images')
+assert.match(bundleSource, /docs\.officePdf/, 'the office PDF is requested once and framed')
 
 // The two halves must agree, or a freshly restarted DSH greets the user with
 // the "the plugin host is still running older code" banner even though nothing

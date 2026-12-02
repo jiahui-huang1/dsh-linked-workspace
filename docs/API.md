@@ -27,6 +27,7 @@ Codes: `BAD_REQUEST`, `NOT_FOUND`, `SSH_CONNECT`, `AUTH_FAILED`,
 | `docs.mdPreview` | `{ path, text?, linkedId?, remoteId? }` | `{ kind: 'markdown-preview', html }` (rendered in-process; the fragment carries the KaTeX stylesheet and expects the plugin's `/dsh-linked-workspace/assets/katex/` fonts; the last 3 renders are cached by content hash) or `{ kind: 'markdown-preview-too-large', chars \| bytes, limit }` for a document above 512 Ki characters — the viewer must show the editor instead |
 | `docs.mdPdf` | `{ path, text?, linkedId?, remoteId? }` | `{ kind: "pdf", path, size, mtime }` |
 | `docs.officePage` | `{ path, linkedId?/remoteId?, page }` | `{ kind, engine, pageCount, pages[{ index, png }] }` (docx/xlsx/pptx only: converts to PDF with LibreOffice, caches the PDF per content hash, renders the page as a PNG) |
+| `docs.officePdf` | `{ path, linkedId?/remoteId? }` | `{ kind, engine, path, mtime, size, pageCount, url }` (converts once, caches by content hash, returns `/dsh-linked-workspace/cache/<sha1>.pdf`) |
 
 ## Records
 
@@ -177,6 +178,23 @@ Under `$DSH_HOME/linked-workspace/`:
 - `remote-placeholders/<uuid>/` — placeholder directories for remote workspaces.
 - Local linked directories also hold `.local/linked.json` (same binding without
   secrets) and the optional `.remote/` mirror.
+
+## HTTP routes
+
+Read-only, no JSON envelope, same trust gate as `/api`:
+
+| Route | Purpose |
+| --- | --- |
+| `GET /dsh-linked-workspace/fs/linked/<id>/remote/<relative>` | a file under a linked workspace remote root |
+| `GET /dsh-linked-workspace/fs/linked/<id>/local/<relative>` | a file under that workspace local directory |
+| `GET /dsh-linked-workspace/fs/remote/<id>/<relative>` | a file under a remote workspace |
+| `GET /dsh-linked-workspace/fs/local/<absolute segments>` | any absolute local path inside a configured workspace |
+| `GET /dsh-linked-workspace/cache/<sha1>.pdf` | a converted Office document |
+
+All of them answer `GET`/`HEAD` only, honour a single-range `Range` request (`206` + `Content-Range`), send
+`Cache-Control: no-store` and `X-Content-Type-Options: nosniff`, and add `Content-Security-Policy: sandbox` for
+`text/html` and `image/svg+xml`. Path segments are decoded individually and any `..`, empty segment, backslash or
+NUL is refused.
 
 ## Agent tools
 

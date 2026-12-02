@@ -1016,6 +1016,21 @@ async function main() {
     assert.equal(mdPreviewAgain.html, mdPreview.html, 'a repeated preview is served from the cache')
     // A document above the ceiling is refused instead of frozen into the event loop.
     const tooBigPreview = await ok('docs.mdPreview', { path: mdPath, text: 'x'.repeat(600 * 1024) })
+    // A markdown image is relative to the document; the preview rewrites it to
+    // the read-only byte route so it resolves inside the panel.
+    const relativeImage = await ok('docs.mdPreview', {
+      path: mdPath,
+      text: '# shot\n\n![probe](pics/probe.png)\n',
+    })
+    assert.match(
+      relativeImage.html,
+      /\/dsh-linked-workspace\/fs\/(?:local|linked)\/[^"'\s]*\/pics\/probe\.png/,
+      'a relative image is rewritten to the byte route',
+    )
+
+    // The office handover only converts office files; anything else is refused
+    // before LibreOffice is ever started, so this stays cheap on any machine.
+    await fail('docs.officePdf', { path: mdPath }, 400)
     assert.equal(tooBigPreview.kind, 'markdown-preview-too-large')
     assert.equal(tooBigPreview.limit, 512 * 1024)
     assert.ok(tooBigPreview.chars >= 600 * 1024)

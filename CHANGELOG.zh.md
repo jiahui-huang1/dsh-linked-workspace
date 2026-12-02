@@ -1,5 +1,23 @@
 # 更新日志
 
+## 未发布
+
+- **统一类型表**：`.docx`/`.doc`/`.odt`、`.xlsx`/`.xls`/`.ods`、`.pptx`/`.ppt`/`.odp` 现在都算 "office"；
+  旧二进制格式的文本抽取也改走 LibreOffice，`read_doc` 与预览不再拒绝它们。
+- **只读字节路由**：`GET /dsh-linked-workspace/fs/linked/<id>/remote|local/…` 与 `/fs/remote/<id>/…` 直接按
+  Range 返回文件（`content-length`、`nosniff`、`Cache-Control: no-store`，HTML/SVG 额外
+  `Content-Security-Policy: sandbox`）；路径逐段重编码，越界请求被拒。
+- **图片改为流式**：图片标签走路由，24 MB 内联上限与 base64 膨胀消失，动图 GIF/SVG 恢复动画。
+- **HTML 预览加载真实文件**：`<iframe>` 改用 `src`（仍是 `sandbox="allow-scripts"`），相对 css/js/img 能解析；
+  源码编辑与 `expectedMtime` 保存不变。
+- **PDF 交给浏览器查看器**（可选中、搜索、大纲、缩放），原来的逐页图 + 旋转/删页保留在一个按钮后面。
+- **Office 直接用已转好的 PDF**：新增 `docs.officePdf { path }`，返回
+  `/dsh-linked-workspace/cache/<sha1>.pdf` 与页数（复用按内容哈希的 PDF 缓存）；没有 LibreOffice 时回落到
+  逐页栅格路径。
+- **Markdown 相对图片可用**：`docs.mdPreview` 把相对的 `img src` 重写到字节路由，预览缓存键也并入文档路径
+  （同一段文字放在两个目录里渲染结果不同）。
+- **Host**：`apiRevision` 17 → 18。
+
 ## 0.34.1 — 2026-12-02
 
 - **Word / Excel / PowerPoint 现在能直接看了**：文档面板不再把 .docx/.xlsx/.pptx 拆成段落、单元格、文字块来编辑，

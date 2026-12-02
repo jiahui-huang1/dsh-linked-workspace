@@ -677,6 +677,8 @@ window.__ModuleLoader__.load({
       docPageOf: '第 {page} / {total} 页',
       docExportDone: '已导出 PDF：{path}',
       docRenderEmpty: '这一页没有渲染出内容，点「重新加载」再试一次。',
+      docPageView: '逐页视图',
+      docRenderedView: '渲染视图',
       docPreviewFailed: '预览失败',
       previewTooLarge: '这个文件太大（{{chars}} 字符，上限 {{limit}}），没有生成预览；可以在编辑器里查看，或下载后用别的工具打开。',
       previewTooLargeBytes: '这个文件太大（{{bytes}}），没有生成预览；可以在编辑器里查看，或下载后用别的工具打开。',
@@ -1302,6 +1304,8 @@ window.__ModuleLoader__.load({
       docPageOf: 'Page {page} / {total}',
       docExportDone: 'Exported PDF: {path}',
       docRenderEmpty: 'This page rendered empty; try reloading it.',
+      docPageView: 'Page by page',
+      docRenderedView: 'Rendered view',
       docPreviewFailed: 'Preview failed',
       previewTooLarge: 'Too large to preview ({{chars}} characters, the ceiling is {{limit}}). Read it in the editor, or download it and open it elsewhere.',
       previewTooLargeBytes: 'Too large to preview ({{bytes}}). Read it in the editor, or download it and open it elsewhere.',
@@ -1709,7 +1713,7 @@ window.__ModuleLoader__.load({
      * Host methods the running DSH process does not have yet, the directory
      * pane says so instead of surfacing an unrelated error.
      */
-    var HOST_API_REVISION = 17;
+    var HOST_API_REVISION = 18;
     var hostInfoProbe = null;
 
     function probeHostInfo() {
@@ -1782,15 +1786,33 @@ window.__ModuleLoader__.load({
       return known + (locale === 'zh' ? '：' : ': ') + detail + hint;
     }
 
+    // Points at the Host's read-only byte route. Remote paths are absolute
+    // inside the workspace; local ones are absolute on this machine and the Host
+    // only serves them when they sit inside a configured workspace.
+    function rawFileUrl(scope, local, filePath) {
+      var normalized = String(filePath || '').split('\\').join('/');
+      if (normalized === '') return '';
+      var segments = normalized.split('/').filter(function (part) { return part !== ''; });
+      if (segments.length === 0) return '';
+      var encoded = segments.map(encodeURIComponent).join('/');
+      if (local) return '/dsh-linked-workspace/fs/local/' + encoded;
+      if (!scope || !scope.id) return '';
+      if (scope.kind === 'linked') return '/dsh-linked-workspace/fs/linked/' + encodeURIComponent(scope.id) + '/remote/' + encoded;
+      if (scope.kind === 'remote') return '/dsh-linked-workspace/fs/remote/' + encodeURIComponent(scope.id) + '/' + encoded;
+      return '';
+    }
+
     function documentKindOf(path) {
       var ext = String(path || '').toLowerCase().match(/\.[^./\\]+$/);
       if (!ext) return '';
       var value = ext[0];
       if (value === '.md' || value === '.markdown') return 'markdown';
       if (value === '.pdf') return 'pdf';
-      if (value === '.docx') return 'docx';
-      if (value === '.xlsx') return 'xlsx';
-      if (value === '.pptx') return 'pptx';
+      // Every office format is converted before it is shown, so the client only
+      // needs to know that it is one: doc/docx/odt, xls/xlsx/ods, ppt/pptx/odp.
+      if (value === '.doc' || value === '.docx' || value === '.odt') return 'office';
+      if (value === '.xls' || value === '.xlsx' || value === '.ods') return 'office';
+      if (value === '.ppt' || value === '.pptx' || value === '.odp') return 'office';
       if (value === '.csv' || value === '.tsv') return 'csv';
       if (value === '.html' || value === '.htm') return 'html';
       if (value === '.png' || value === '.jpg' || value === '.jpeg' || value === '.gif'
@@ -2322,6 +2344,7 @@ window.__ModuleLoader__.load({
       '.rw-doc-preview img{max-width:100%}',
       '.rw-doc-preview blockquote{border-left:3px solid var(--dsw-alias-border-l2);margin:0;padding-left:10px;color:var(--dsw-alias-label-secondary)}',
       '.rw-html-source{flex:1 1 auto;min-height:0;resize:none;border:0;border-radius:0;font-family:var(--dsw-alias-font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);font-size:12px;line-height:1.55}',
+      '.rw-doc-frame{flex:1 1 auto;width:100%;min-height:0;border:0;background:#fff}',
       '.rw-doc-page{display:block;margin:0 auto;max-width:100%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.18);border-radius:2px}',
       '.rw-doc-pdf-page{display:block;max-width:100%;margin:0 auto 10px;border:1px solid var(--dsw-alias-border-l2);box-shadow:0 2px 10px rgba(0,0,0,.08);background:#fff}',
       '.rw-doc-field{display:flex;align-items:center;gap:8px;margin:6px 0}',
@@ -3652,12 +3675,12 @@ window.__ModuleLoader__.load({
         }
         setNatural(null);
         setView({ loading: true, error: null, data: null });
-        var request = local ? { path: filePath } : Object.assign({ path: filePath }, params);
-        apiCall(local ? 'local.media' : 'media.read', request).then(function (result) {
-          setView({ loading: false, error: null, data: result });
-        }).catch(function (error) {
-          setView({ loading: false, error: error, data: null });
-        });
+        var url = rawFileUrl(scope, local, filePath);
+        if (url === '') {
+          setView({ loading: false, error: new Error(t('noWorkspace')), data: null });
+          return;
+        }
+        setView({ loading: false, error: null, data: { url: url, mime: '' } });
       }, [scopeKeyOf(scope), filePath, local]);
 
       useEffect(function () { load(); }, [load]);
@@ -3737,7 +3760,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'rw-image-canvas' },
             h('img', {
               className: 'rw-image',
-              src: 'data:' + data.mime + ';base64,' + data.base64,
+              src: data.url,
               alt: name,
               style: imageStyle,
               onLoad: function (event) {
@@ -3850,6 +3873,10 @@ window.__ModuleLoader__.load({
             h('button', { type: 'button', className: 'rw-btn', onClick: load }, IconRefresh(13), t('retry'))));
       }
       var data = view.data || {};
+      // A real src lets the page pull its relative css/js/img through the same
+      // read-only route; sandbox still keeps it in an opaque origin away from
+      // the DSH UI.
+      var htmlUrl = rawFileUrl(scope, local, filePath);
       var stage = view.editing
         ? h('textarea', {
           className: 'rw-doc-textarea rw-html-source',
@@ -3869,7 +3896,7 @@ window.__ModuleLoader__.load({
           // allow-scripts runs the page's own JS (charts need it) inside an
           // opaque origin: no access to the DSH UI, its storage or the tree.
           sandbox: 'allow-scripts',
-          srcDoc: typeof view.draft === 'string' ? view.draft : (data.content || ''),
+          src: htmlUrl,
         });
 
       return h('div', { className: 'rw-html-preview' },
@@ -5946,7 +5973,7 @@ function rememberShowHidden(value) {
       var kind = documentKindOf(path);
   // Word/Excel/PowerPoint are rendered through a PDF: the preview keeps the real
   // layout and is read-only, because the PDF cannot be written back as .docx.
-  var officeKind = kind === 'docx' || kind === 'xlsx' || kind === 'pptx';
+  var officeKind = kind === 'office';
       var viewKey = (local ? 'local' : ((scope && scope.kind ? scope.kind : 'remote') + ':' + ((scope && scope.id) || ''))) + '|' + path;
       var rememberedView = recallView(viewKey);
       var stateRef = useState({
@@ -5959,6 +5986,8 @@ function rememberShowHidden(value) {
         updates: {}, pptxUpdates: {}, rotations: {}, deleted: {}, pdfLoading: false, notice: '', warn: '',
         findOpen: false, findQuery: '', findIndex: 0, findReplace: '',
         office: null,
+        frameUrl: '',
+        frameMode: 'render',
       });
       var state = stateRef[0];
       var setState = stateRef[1];
@@ -6047,16 +6076,30 @@ function rememberShowHidden(value) {
 
       function loadOffice(index) {
         patch({ loading: true, error: '', notice: '', warn: '' });
-        return apiCall('docs.officePage', params({ page: index })).then(function (result) {
+        return apiCall('docs.officePdf', params()).then(function (result) {
+          patch({
+            loading: false,
+            frameUrl: String(result.url || ''),
+            office: { png: '', page: 0, pageCount: Number(result.pageCount) || 0, engine: result.engine || '' },
+            page: 0,
+          });
+        }, function (error) {
+          // No renderer (or a failed conversion): the raster path still works and
+          // the panel keeps telling the user what happened.
+          if (!error || (error.code !== 'NO_RENDERER' && error.code !== 'DOC_UNSUPPORTED')) {
+            patch({ error: messageOf(error, t, locale) });
+          }
+          return apiCall('docs.officePage', params({ page: index })).then(function (result) {
           var rendered = (result.pages && result.pages[0]) || {};
           patch({
             loading: false,
             office: { png: rendered.png || '', page: Number(rendered.index) || 0, pageCount: Number(result.pageCount) || 0, engine: result.engine || '' },
             page: Number(rendered.index) || 0,
           });
-        }).catch(function (error) {
-          patch({ loading: false, error: messageOf(error, t, locale) });
-          if (error && error.code === 'FS_NOT_FOUND' && typeof props.onMissing === 'function') props.onMissing(path);
+          }).catch(function (fallbackError) {
+            patch({ loading: false, error: messageOf(fallbackError, t, locale) });
+            if (fallbackError && fallbackError.code === 'FS_NOT_FOUND' && typeof props.onMissing === 'function') props.onMissing(path);
+          });
         });
       }
 
@@ -6079,6 +6122,7 @@ function rememberShowHidden(value) {
       function load() {
         if (officeKind) return loadOffice(Number((recallView(viewKey) || {}).page) || 0);
         patch({ loading: true, error: '', notice: '', warn: '' });
+        if (kind === 'pdf') patch({ frameUrl: rawFileUrl(scope, local, path) });
         apiCall('docs.read', params()).then(function (result) {
           var remembered = recallView(viewKey);
           patch({
@@ -6357,14 +6401,21 @@ function rememberShowHidden(value) {
         h('span', { className: 'rw-hint', style: { flex: '1 1 auto', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: path }, path),
         kind === 'markdown' ? h('button', { type: 'button', className: 'rw-btn rw-btn-sm', onClick: showPreview }, state.preview ? t('docEdit') : t('docPreview')) : null,
         kind === 'markdown' ? h('button', { type: 'button', className: 'rw-btn rw-btn-sm', onClick: exportPdf, disabled: state.saving }, IconDownload(12), t('exportPdf')) : null,
-        officeKind && state.office
+        kind === 'pdf' || officeKind
+          ? h('button', {
+            type: 'button',
+            className: 'rw-btn rw-btn-sm',
+            onClick: function () { patch({ frameMode: state.frameMode === 'render' ? 'pages' : 'render' }); },
+          }, state.frameMode === 'render' ? t('docPageView') : t('docRenderedView'))
+          : null,
+        officeKind && state.office && state.frameMode === 'pages'
           ? h('div', { className: 'rw-inline' },
             h('button', { type: 'button', className: 'rw-btn rw-btn-sm', disabled: state.pdfLoading || state.office.page <= 0, onClick: function () { goOfficePage(state.office.page - 1); } }, '‹'),
             h('span', { className: 'rw-hint' }, (state.office.page + 1) + ' / ' + Math.max(state.office.pageCount, 1)),
             h('button', { type: 'button', className: 'rw-btn rw-btn-sm', disabled: state.pdfLoading || state.office.page >= state.office.pageCount - 1, onClick: function () { goOfficePage(state.office.page + 1); } }, '›'))
           : null,
-        officeKind
-          ? h('button', { type: 'button', className: 'rw-btn rw-btn-sm', onClick: function () { loadOffice(state.office ? state.office.page : 0); }, disabled: state.loading || state.pdfLoading }, IconRefresh(13), t('reload'))
+        officeKind || kind === 'pdf'
+          ? h('button', { type: 'button', className: 'rw-btn rw-btn-sm', onClick: function () { if (officeKind) loadOffice(state.office ? state.office.page : 0); else load(); }, disabled: state.loading || state.pdfLoading }, IconRefresh(13), t('reload'))
           : h('button', { type: 'button', className: 'rw-btn rw-btn-sm rw-btn-primary', onClick: save, disabled: state.saving || !state.dirty }, state.saving ? Spinner(12) : IconSave(12), state.saving ? t('saving') : t('save')));
 
       if (state.loading) {
@@ -6378,6 +6429,10 @@ function rememberShowHidden(value) {
       }
 
       var body = null;
+      // PDF and Office both arrive as a real PDF over the byte route: the
+      // browser's viewer gives text selection, search and the outline for free.
+      // The per-page raster view stays one click away for the old workflows.
+      var framed = (kind === 'pdf' || officeKind) && state.frameMode === 'render' && state.frameUrl !== '';
       if (kind === 'markdown') {
         body = state.preview
           ? h('div', { className: 'rw-doc-body', ref: docBodyRef, onScroll: rememberScroll },
@@ -6447,6 +6502,9 @@ function rememberShowHidden(value) {
               h('button', { type: 'button', className: 'rw-btn rw-btn-sm rw-btn-danger', disabled: total <= 1, onClick: function () { var deleted = Object.assign({}, state.deleted); deleted[state.page] = true; var next = state.page + 1; while (next < total && deleted[next]) next += 1; if (next >= total) { next = state.page - 1; while (next >= 0 && deleted[next]) next -= 1; } var nextPage = next >= 0 ? next : state.page; patch({ deleted: deleted, dirty: true, page: nextPage }); if (next >= 0 && !((state.data.pages || []).some(function (page) { return page.index === next; }))) goPdfPage(next); } }, t('docDeletePage')))),
           state.pdfLoading ? h('div', { className: 'rw-editor-message' }, Spinner(14), t('loading')) : null,
           current ? h('img', { className: 'rw-doc-pdf-page', src: current.png, style: { transform: 'rotate(' + ((state.rotations[current.index] || current.rotation || 0) % 360) + 'deg)' } }) : null);
+      } else if (framed) {
+        body = h('div', { className: 'rw-doc-body', style: { padding: 0, overflow: 'hidden' } },
+          h('iframe', { className: 'rw-doc-frame', title: basename(path), src: state.frameUrl }));
       } else if (officeKind && state.office) {
         // A rendered page is the whole point: the layout came out of LibreOffice,
         // so nothing here re-flows the document.
