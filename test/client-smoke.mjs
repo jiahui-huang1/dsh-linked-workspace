@@ -143,6 +143,10 @@ assert.doesNotMatch(bundleSource, /\bBuffer\b/, 'the browser bundle never touche
 assert.match(bundleSource, /byteLengthOf/, 'byte counts go through the browser-safe helper')
 assert.match(bundleSource, /tabCrashed/, 'a render error is caught inside the tab, not by the sidebar')
 assert.match(bundleSource, /rw-tab-crash/, 'the crash view has its own container')
+// makeT fills {{name}}; single braces render literally (the page counter did).
+assert.match(bundleSource, /\{\{page\}\}/, 'the page counter uses the interpolation makeT understands')
+assert.match(bundleSource, /media\.read/, 'an image falls back to the JSON read when the byte route fails')
+assert.doesNotMatch(bundleSource, /docPdfTitle/, 'the PDF metadata row is gone')
 assert.match(bundleSource, /function ToastHost/, 'a full table also speaks from the conversation, not only the panel')
 assert.match(bundleSource, /local\.reveal/, 'a finished download can open its folder')
 assert.match(bundleSource, /outsideDownloading/, 'a download shows it is running and cannot be started twice')

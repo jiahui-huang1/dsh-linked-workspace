@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **The PDF page view lost its title/author row** — it was a preview pretending to be a form, and nothing wrote
+  those fields back.
+- **The page counter shows real numbers**: `docPageOf` used single braces while `makeT` fills `{{name}}`, so the
+  counter rendered the placeholders; page responses also carry `pageCount` now, and switching a PDF to the page
+  view fetches page 1 when nothing was loaded yet (before, the stepper had no total to work with).
+- **PDF, Office pages and the framed viewer zoom**: `−` / `+` / percentage in the toolbar; the frame is widened
+  instead of scaled so the browser viewer re-lays out the text, and the frame body scrolls.
+- **An image that fails through the byte route falls back to the JSON read** (`media.read`, base64): the error now
+  reports the route status and body instead of repeating "无法预览图片".
+
 - **Opening an HTML file no longer crashes the tab**: the HTML preview counted bytes with `Buffer`, a Node
   global that does not exist in the browser, so the first render threw "Buffer is not defined" and the whole
   directory tab went down (and stayed down after a restart, because the tab is restored and re-rendered).
