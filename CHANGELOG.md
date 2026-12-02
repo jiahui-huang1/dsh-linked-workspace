@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.34.1 — 2026-12-02
 
 - **Word / Excel / PowerPoint 现在能直接看了**：文档面板不再把 .docx/.xlsx/.pptx 拆成段落、单元格、文字块来编辑，
   而是交给 LibreOffice 转成 PDF、再按页渲染成图片 —— 版式、表格、配色、公式位置都保持原样，只读。
