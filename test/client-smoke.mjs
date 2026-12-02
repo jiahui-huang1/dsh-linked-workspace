@@ -137,6 +137,12 @@ assert.match(bundleSource, /rw-csv-wrap/, 'the table preview exists')
 assert.match(bundleSource, /csvWindow/, 'a big sheet renders only the visible window')
 assert.match(bundleSource, /rw-toc/, 'the markdown outline exists')
 assert.match(bundleSource, /scrollIntoView/, 'an outline entry jumps to its heading')
+// The bundle also runs in the browser, where Node globals do not exist: a stray
+// Buffer reference once threw "Buffer is not defined" and took a tab down.
+assert.doesNotMatch(bundleSource, /\bBuffer\b/, 'the browser bundle never touches the Node Buffer global')
+assert.match(bundleSource, /byteLengthOf/, 'byte counts go through the browser-safe helper')
+assert.match(bundleSource, /tabCrashed/, 'a render error is caught inside the tab, not by the sidebar')
+assert.match(bundleSource, /rw-tab-crash/, 'the crash view has its own container')
 assert.match(bundleSource, /function ToastHost/, 'a full table also speaks from the conversation, not only the panel')
 assert.match(bundleSource, /local\.reveal/, 'a finished download can open its folder')
 assert.match(bundleSource, /outsideDownloading/, 'a download shows it is running and cannot be started twice')

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Opening an HTML file no longer crashes the tab**: the HTML preview counted bytes with `Buffer`, a Node
+  global that does not exist in the browser, so the first render threw "Buffer is not defined" and the whole
+  directory tab went down (and stayed down after a restart, because the tab is restored and re-rendered).
+  The count now goes through `TextEncoder`.
+- **A render error stays inside the tab**: both tab types are wrapped in a boundary that explains the failure
+  and offers "Retry", instead of letting the exception reach `dsh-better-sidebar`, which then showed its own
+  error for the tab and kept re-rendering the broken subtree on every restart.
+- The client bundle is now checked for Node-only globals: `test/client-smoke.mjs` fails if `Buffer` appears in
+  it, and asserts the boundary and the byte-count helper are present.
+
 - **CSV tables render only the visible window**: a 20k-row sheet no longer becomes 20k DOM rows, and the
   1000-row cap is now 20000 with the note saying so.
 - **Markdown gets an outline**: the document toolbar grows a "Outline" toggle for previews with two or more

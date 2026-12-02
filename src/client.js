@@ -39,6 +39,46 @@ window.__ModuleLoader__.load({
 
     // __INLINE_PARTS__
 
+    // A render error in this subtree used to escape to dsh-better-sidebar, which
+    // then showed its own error banner for the tab — and re-rendered the same
+    // broken subtree on every restart. Catch it here instead, explain, offer a retry.
+    var TabBoundary = (function () {
+      var Base = React && typeof React.Component === 'function' ? React.Component : null;
+      // Without a Component to extend there is nothing to catch with; fall back
+      // to a pass-through so the tab still renders.
+      if (!Base) return function (props) { return props.children; };
+
+      function Boundary(props) {
+        Base.call(this, props);
+        this.state = { error: null };
+        this.retry = this.retry.bind(this);
+      }
+
+      Boundary.prototype = Object.create(Base.prototype);
+      Boundary.prototype.constructor = Boundary;
+      Boundary.getDerivedStateFromError = function (error) { return { error: error }; };
+
+      Boundary.prototype.componentDidCatch = function (error) {
+        try { console.error('[dsh-linked-workspace] tab render failed', error); } catch (ignored) { /* no console */ }
+      };
+
+      Boundary.prototype.retry = function () {
+        this.setState({ error: null });
+      };
+
+      Boundary.prototype.render = function () {
+        if (!this.state.error) return this.props.children;
+        var t = this.props.t || function (key) { return key; };
+        var detail = this.state.error && this.state.error.message ? this.state.error.message : String(this.state.error);
+        return h('div', { className: 'rw-tab-crash' },
+          h(Banner, { kind: 'error' }, t('tabCrashed')),
+          h('div', { className: 'rw-muted', style: { marginTop: 4 } }, detail),
+          h('button', { type: 'button', className: 'rw-btn', style: { marginTop: 8 }, onClick: this.retry }, IconRefresh(13), t('retry')));
+      };
+
+      return Boundary;
+    })();
+
     var TREE_TAB_TYPE = 'dsh-linked-workspace';
     // Remote workspaces get their own page kind: the two modes show different
     // trees (local ⇄ remote pair vs. a plain remote root), so a session must be
@@ -681,6 +721,7 @@ window.__ModuleLoader__.load({
       docRenderedView: '渲染视图',
       outline: '目录',
       closeOutline: '关闭目录',
+      tabCrashed: '这个标签页渲染时出错了。点「重试」可以重新渲染，或关掉它再从「+」打开。',
       docPreviewFailed: '预览失败',
       previewTooLarge: '这个文件太大（{{chars}} 字符，上限 {{limit}}），没有生成预览；可以在编辑器里查看，或下载后用别的工具打开。',
       previewTooLargeBytes: '这个文件太大（{{bytes}}），没有生成预览；可以在编辑器里查看，或下载后用别的工具打开。',
@@ -1310,6 +1351,7 @@ window.__ModuleLoader__.load({
       docRenderedView: 'Rendered view',
       outline: 'Outline',
       closeOutline: 'Close the outline',
+      tabCrashed: 'This tab failed to render. Retry re-renders it; you can also close it and open it from "+".',
       docPreviewFailed: 'Preview failed',
       previewTooLarge: 'Too large to preview ({{chars}} characters, the ceiling is {{limit}}). Read it in the editor, or download it and open it elsewhere.',
       previewTooLargeBytes: 'Too large to preview ({{bytes}}). Read it in the editor, or download it and open it elsewhere.',
@@ -1916,6 +1958,14 @@ window.__ModuleLoader__.load({
       return index <= 0 ? '/' : clean.slice(0, index);
     }
 
+    function byteLengthOf(text) {
+      var value = typeof text === 'string' ? text : '';
+      if (typeof TextEncoder === 'function') {
+        try { return new TextEncoder().encode(value).length; } catch (error) { /* fall through */ }
+      }
+      return value.length;
+    }
+
     function formatBytes(size) {
       var value = Number(size) || 0;
       if (value < 1024) return value + ' B';
@@ -2348,6 +2398,7 @@ window.__ModuleLoader__.load({
       '.rw-doc-preview img{max-width:100%}',
       '.rw-doc-preview blockquote{border-left:3px solid var(--dsw-alias-border-l2);margin:0;padding-left:10px;color:var(--dsw-alias-label-secondary)}',
       '.rw-html-source{flex:1 1 auto;min-height:0;resize:none;border:0;border-radius:0;font-family:var(--dsw-alias-font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);font-size:12px;line-height:1.55}',
+      '.rw-tab-crash{padding:14px;display:flex;flex-direction:column;align-items:flex-start}',
       '.rw-toc{position:absolute;top:8px;right:10px;z-index:3;width:min(240px,62%);max-height:70%;display:flex;flex-direction:column;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.18);overflow:hidden}',
       '.rw-toc-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 6px 5px 9px;font-size:11px;color:var(--dsw-alias-label-secondary);border-bottom:1px solid var(--dsw-alias-border-l1)}',
       '.rw-toc-list{display:flex;flex-direction:column;overflow:auto;padding:3px}',
@@ -3918,7 +3969,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'rw-html-stage' }, stage),
         h('div', { className: 'rw-editor-status' },
           h('span', { className: 'rw-status-chip' }, 'HTML'),
-          h('span', { className: 'rw-status-chip' }, formatBytes(Buffer.byteLength(view.draft || '', 'utf8'))),
+          h('span', { className: 'rw-status-chip' }, formatBytes(byteLengthOf(view.draft))),
           view.dirty ? h('span', { className: 'rw-status-chip rw-status-warn' }, t('dirty')) : null,
           h('span', { className: 'rw-fill', style: { flex: '1 1 auto' } }),
           h('span', { className: 'rw-status-chip' }, view.editing ? t('docEdit') : t('htmlSandboxed'))));
@@ -12830,7 +12881,8 @@ function rememberShowHidden(value) {
             component: function (props) {
               var currentLocale = useLocale(ctx);
               var t = useMemo(function () { return makeT(currentLocale); }, [currentLocale]);
-              return h(RemoteDirectoryTab, Object.assign({}, props, { ctx: ctx, t: t, locale: currentLocale, variant: 'linked' }));
+              return h(TabBoundary, { t: t },
+          h(RemoteDirectoryTab, Object.assign({}, props, { ctx: ctx, t: t, locale: currentLocale, variant: 'linked' })));
             },
           });
           if (track !== false) tabDisposers.push(function () { disposeLinkedTab(); });
@@ -12856,7 +12908,8 @@ function rememberShowHidden(value) {
             component: function (props) {
               var currentLocale = useLocale(ctx);
               var t = useMemo(function () { return makeT(currentLocale); }, [currentLocale]);
-              return h(RemoteDirectoryTab, Object.assign({}, props, { ctx: ctx, t: t, locale: currentLocale, variant: 'remote' }));
+              return h(TabBoundary, { t: t },
+          h(RemoteDirectoryTab, Object.assign({}, props, { ctx: ctx, t: t, locale: currentLocale, variant: 'remote' })));
             },
           });
           if (track !== false) tabDisposers.push(function () { disposeRemoteTab(); });
