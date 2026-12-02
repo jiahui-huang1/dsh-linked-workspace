@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.35.0 — 2026-12-03
 
 - **The PDF page view lost its title/author row** — it was a preview pretending to be a form, and nothing wrote
   those fields back.
