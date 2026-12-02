@@ -2,6 +2,15 @@
 
 ## 未发布
 
+- **Word / Excel / PowerPoint 现在能直接看了**：文档面板不再把 .docx/.xlsx/.pptx 拆成段落、单元格、文字块来编辑，
+  而是交给 LibreOffice 转成 PDF、再按页渲染成图片 —— 版式、表格、配色、公式位置都保持原样，只读。
+  工具栏有 ‹ 页码 › 与「重新加载」；同一份文件第二次打开走缓存（首次约 8–11 秒，之后约 0.5 秒一页）。
+- **网页（HTML）可以编辑了**：HTML 标签页多了「编辑 / 预览」切换，编辑用源码文本框，`Ctrl/⌘+S` 保存，
+  预览仍在 `sandbox="allow-scripts"` 的 iframe 里跑。保存走 `fs.write` / `local.write`，带 `expectedMtime` 冲突检查。
+- **依赖说明**：Office 预览需要本机装有 LibreOffice（`soffice`），没有时该标签页明确提示「这台机器上没有
+  LibreOffice」，不再退回文字编辑视图；可用 `DSH_LINKED_WORKSPACE_SOFFICE` 指定路径。
+- **Host**：新增 `docs.officePage { path, page }`（转换 + 分页渲染，按内容哈希缓存 PDF），`apiRevision` 16 → 17。
+
 - **Markdown 编辑模式也能批量替换了**：在文档面板点「编辑」后按 `Ctrl/⌘+F`，查找条里多了替换框、「替换」与
   「全部替换」。匹配规则与查找一致（不区分大小写的纯文本，不支持正则）；「替换」只改当前命中并把光标放到替换结果之后，
   「全部替换」从后往前改，避免偏移互相影响。改完仍走原来的保存路径（`Ctrl/⌘+S` 或「保存」）。
