@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **CSV tables render only the visible window**: a 20k-row sheet no longer becomes 20k DOM rows, and the
+  1000-row cap is now 20000 with the note saying so.
+- **Markdown gets an outline**: the document toolbar grows a "Outline" toggle for previews with two or more
+  headings; entries jump to their heading.
+- **The local half of a workspace no longer dials the host** before serving bytes: `/fs/…/local/…` reads from
+  disk, so a workspace whose machine is unreachable still shows local images and PDFs.
+
 - **One type table for every document family**: `.docx`/`.doc`/`.odt`, `.xlsx`/`.xls`/`.ods`, `.pptx`/`.ppt`/`.odp`
   are all "office" now. The legacy binary formats go through LibreOffice for text extraction as well, so `read_doc`
   and the preview no longer refuse them.

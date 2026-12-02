@@ -2,6 +2,11 @@
 
 ## 未发布
 
+- **CSV 表格只渲染看得见的窗口**：2 万行的表格不再变成 2 万个 DOM 行；上限从 1000 行提到 20000 行，
+  提示语同步说明。
+- **Markdown 增加目录**：预览里有两个以上标题时，工具栏出现「目录」按钮，条目点击跳转到对应标题。
+- **本地字节不再先拨 SSH**：`/fs/…/local/…` 直接读磁盘，主机不可达时本地目录里的图片、PDF 仍能显示。
+
 - **统一类型表**：`.docx`/`.doc`/`.odt`、`.xlsx`/`.xls`/`.ods`、`.pptx`/`.ppt`/`.odp` 现在都算 "office"；
   旧二进制格式的文本抽取也改走 LibreOffice，`read_doc` 与预览不再拒绝它们。
 - **只读字节路由**：`GET /dsh-linked-workspace/fs/linked/<id>/remote|local/…` 与 `/fs/remote/<id>/…` 直接按
