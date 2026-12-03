@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+- **The PDF render view works again**: the per-page branch was tested first, so "framed" could
+  never be reached once a page was loaded — the toolbar toggle only changed its own label. The
+  browser viewer (selection, search, outline) is now what opens by default, with the raster view
+  one click away.
+- **Image and document status bars tell the truth**: images show their real size and MIME type
+  (a status that read `image · 0 B` after the bytes moved to the route), PDF/Office show their size.
+- **"Recently opened" list in the directory toolbar**: the last 12 files per session, one click to
+  reopen, cleared when the page reloads. Recorded whenever a file is opened from either tree.
+- **Converted PDFs are revalidated instead of re-downloaded**: `/cache/<sha1>.pdf` answers with an
+  `ETag` (the content hash) and `Cache-Control: private, max-age=300`, and replies `304` to a
+  matching `If-None-Match`.
+- **Small remote files are cached in the Host for 30 s** (up to 4 MB, keyed by path + mtime + size),
+  which is what the PDF viewer's repeated range requests hit: 300 KB fetched in 438 ms cold, then
+  74 ms and 53 ms.
+- **One implementation for local bytes**: `/fs/local/…`, `/fs/linked/<id>/local/…` and the converted
+  PDF cache all go through the same `serveLocalBytes`, so header/Range fixes cannot land in one of
+  them only.
+- **`/cache` is now defensive**: a cache entry cleaned up between the existence check and the read
+  answers `404 expired` instead of rejecting the request, and carries `nosniff`.
+- **"Page view" no longer throws while the document is still loading** (`goPdfPage` guards the
+  missing state).
+
 ## 0.35.0 — 2026-12-03
 
 - **The PDF page view lost its title/author row** — it was a preview pretending to be a form, and nothing wrote
