@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Remote documents open again**: the byte route encoded a remote file's absolute path as if it were
+  relative, so the Host prepended the workspace root a second time (`<root>/shared_data_ssd1/...`) and the
+  render view reported `lstat ...: No such file`. The route now carries an explicit "abs" form, and tabs
+  saved by 0.35.x heal on the first request because the doubled path never exists.
+
 ## 0.36.0 — 2026-12-04
 
 - **The PDF render view works again**: the per-page branch was tested first, so "framed" could

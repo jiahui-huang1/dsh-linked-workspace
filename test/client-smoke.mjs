@@ -132,6 +132,9 @@ assert.match(bundleSource, /slotFull/, 'a full slot table is reported instead of
 assert.match(bundleSource, /fs\.downloadOutside/, 'an outside file can be downloaded, not only read')
 assert.match(bundleSource, /media\.readOutside/, 'an outside image is previewed instead of labelled binary')
 assert.match(bundleSource, /includeOutside/, 'the content search can reach the extra roots')
+// A remote path is absolute; encoding it as relative made the Host prepend the
+// workspace root a second time ("<root>/shared_data_ssd1/...").
+assert.match(bundleSource, /\? 'abs' : 'remote'/, 'an absolute remote path is marked absolute in the byte route')
 assert.match(bundleSource, /tabsFull/, 'a full slot table explains itself')
 assert.match(bundleSource, /rw-csv-wrap/, 'the table preview exists')
 assert.match(bundleSource, /csvWindow/, 'a big sheet renders only the visible window')
