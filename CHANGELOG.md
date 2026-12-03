@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.36.0 — 2026-12-04
 
 - **The PDF render view works again**: the per-page branch was tested first, so "framed" could
   never be reached once a page was loaded — the toolbar toggle only changed its own label. The
