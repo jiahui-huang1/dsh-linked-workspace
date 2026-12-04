@@ -135,6 +135,10 @@ assert.match(bundleSource, /includeOutside/, 'the content search can reach the e
 // A remote path is absolute; encoding it as relative made the Host prepend the
 // workspace root a second time ("<root>/shared_data_ssd1/...").
 assert.match(bundleSource, /\? 'abs' : 'remote'/, 'an absolute remote path is marked absolute in the byte route')
+// A chat link to a local file of a linked workspace used to fall through to the
+// native viewer, which reported "文件不存在" for the drive path.
+assert.match(bundleSource, /linkedLocalOwner/, 'a local path is matched against the workspaces\' local directories')
+assert.match(bundleSource, /claimLocalPath/, 'a local file is claimed into the directory tab')
 assert.match(bundleSource, /tabsFull/, 'a full slot table explains itself')
 assert.match(bundleSource, /rw-csv-wrap/, 'the table preview exists')
 assert.match(bundleSource, /csvWindow/, 'a big sheet renders only the visible window')

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Chat links to local files of a linked workspace open in the panel**: only remote paths were matched
+  against the workspace roots, so a drive path (`E:\...\utils\loss.py`) was left to the native viewer,
+  which reported `文件不存在` for it. Local paths are now matched against each linked workspace's local
+  directory and opened as a file tab in the local tree; a native tab already showing the error is closed
+  once it has been taken over.
+
 ## 0.36.1 — 2026-12-04
 
 - **Remote documents open again**: the byte route encoded a remote file's absolute path as if it were
