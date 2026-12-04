@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.36.1 — 2026-12-04
 
 - **Remote documents open again**: the byte route encoded a remote file's absolute path as if it were
   relative, so the Host prepended the workspace root a second time (`<root>/shared_data_ssd1/...`) and the
