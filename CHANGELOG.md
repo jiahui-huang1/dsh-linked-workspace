@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.36.2 — 2026-12-05
 
 - **Workspace-relative chat links are claimed too**: a link like `artifacts_local/bench.py` carries no
   root, so it was handed to the native viewer, which answered "没有找到唯一匹配的路径". A relative path
