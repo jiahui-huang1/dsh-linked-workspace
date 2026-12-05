@@ -12403,6 +12403,18 @@ function rememberShowHidden(value) {
           }, function () { return undefined; });
           return;
         }
+        // A bare "artifacts_local/x.py" is a workspace-relative link: resolve it
+        // against our roots before the native tab keeps showing "文件不存在".
+        if (candidate.charAt(0) !== '/' && /^[A-Za-z]:[\\/]/.test(candidate) === false && candidate.indexOf('/') > 0) {
+          claimRelative(candidate, String(tab.cwd || '')).then(function (claimed) {
+            if (!claimed) return undefined;
+            if (handled.size > 200) handled.clear();
+            handled.add(key);
+            try { sidebar.closeTab(tab.id, scope); } catch (error) { /* already gone */ }
+            return undefined;
+          }, function () { return undefined; });
+          return;
+        }
         if (probing.size > 50) probing.clear();
         probing.add(key);
         scanReferenceScope(String(tab.cwd || ''), '')
@@ -12603,6 +12615,54 @@ function rememberShowHidden(value) {
 
       // A local file of a linked workspace is ours too: claiming it keeps the file in
       // the directory tab instead of the native viewer, which cannot read the path.
+      // A chat link can also be bare: "artifacts_local/x.py". Resolve it against
+      // the session's workspace first (local directory, then remote root), then the
+      // other workspaces. Nothing is claimed unless the file exists.
+      function claimRelative(relative, cwd) {
+        var needle = String(relative || '').replace(/^\.\//, '').replace(/^\/+/, '');
+        if (needle === '' || needle.indexOf('/') < 0) return Promise.resolve(false);
+        return workspaceIndex().then(function (index) {
+          var here = sessionWorkspaceOf(index, cwd);
+          var records = [];
+          if (here) records.push(here);
+          var linked = (index && index.linked) || [];
+          for (var cursor = 0; cursor < linked.length; cursor += 1) {
+            if (!here || linked[cursor].id !== here.id) records.push(linked[cursor]);
+          }
+          function attempt(position) {
+            if (position >= records.length) return false;
+            var record = records[position];
+            var remoteOnly = !record.localPath && Boolean(record.placeholderPath);
+            var scopeRef = remoteOnly ? { kind: 'remote', record: record } : { kind: 'linked', record: record };
+            var localRoot = String(record.localPath || '').replace(/[\\/]+$/, '');
+            var remoteRoot = String(record.remotePath || '').replace(/\/+$/, '');
+            var localAbsolute = localRoot === '' ? '' : localRoot + '/' + needle;
+            var remoteAbsolute = remoteRoot === '' ? '' : remoteRoot + '/' + needle;
+            var localTry = remoteOnly || localAbsolute === ''
+              ? Promise.resolve(false)
+              : claimLocalPath({ record: record }, localAbsolute);
+            return localTry.then(function (claimed) {
+              if (claimed) return true;
+              if (remoteAbsolute === '') return attempt(position + 1);
+              var statParams = remoteOnly
+                ? { remoteId: record.id, path: remoteAbsolute }
+                : { linkedId: record.id, path: remoteAbsolute };
+              return apiCall('fs.stat', statParams).then(function (info) {
+                var isDir = Boolean(info && (info.type === 'dir' || info.type === 'directory'));
+                return openTreeTabAt(ctx, {
+                  kind: scopeRef.kind,
+                  id: record.id,
+                  side: 'remote',
+                  relative: remoteAbsolute,
+                  dir: isDir,
+                }, claimScope(scopeRef)) === true;
+              }, function () { return attempt(position + 1); });
+            }, function () { return attempt(position + 1); });
+          }
+          return attempt(0);
+        }, function () { return false; });
+      }
+
       function claimLocalPath(owner, absolute) {
         return apiCall('local.stat', { path: absolute }).then(function (info) {
           return openTreeTabAt(ctx, {
@@ -12688,8 +12748,16 @@ function rememberShowHidden(value) {
           var normalized = String(seed.path).replace(/\\/g, '/');
           // Only a path that could name one of our roots: "/data/x.md" or
           // "D:/data/x.md". A relative or UNC path stays native.
-          if (normalized.charAt(0) !== '/' && /^[A-Za-z]:\//.test(normalized) === false) {
-            return original.apply(sidebar, arguments);
+          var rooted = normalized.charAt(0) === '/' || /^[A-Za-z]:\//.test(normalized);
+          if (!rooted) {
+            // A bare "artifacts_local/x.py" names a file inside the workspace: the
+            // native viewer cannot resolve it, so try our roots first.
+            if (normalized.indexOf('/') < 0) return original.apply(sidebar, arguments);
+            var relativeCwd = scope && typeof scope.cwd === 'string' ? scope.cwd : '';
+            claimRelative(normalized, relativeCwd).then(function (claimed) {
+              if (!claimed) original.call(sidebar, seed, scope);
+            }, function () { original.call(sidebar, seed, scope); });
+            return undefined;
           }
           var seedCwd = scope && typeof scope.cwd === 'string' ? scope.cwd : '';
           takeSeed(normalized, seedCwd).then(function (claimed) {
@@ -12705,7 +12773,14 @@ function rememberShowHidden(value) {
             var args = arguments;
             var normalizedFile = typeof path === 'string' ? path.split(String.fromCharCode(92)).join('/') : '';
             var rooted = normalizedFile !== '' && (normalizedFile.charAt(0) === '/' || /^[A-Za-z]:\//.test(normalizedFile));
-            if (!rooted) return openFileOriginal.apply(sidebar, args);
+            if (!rooted) {
+              if (normalizedFile === '' || normalizedFile.indexOf('/') < 0) return openFileOriginal.apply(sidebar, args);
+              var relativeFileCwd = scope && typeof scope.cwd === 'string' ? scope.cwd : '';
+              claimRelative(normalizedFile, relativeFileCwd).then(function (claimed) {
+                if (!claimed) openFileOriginal.apply(sidebar, args);
+              }, function () { openFileOriginal.apply(sidebar, args); });
+              return undefined;
+            }
             var fileCwd = scope && typeof scope.cwd === 'string' ? scope.cwd : '';
             takeSeed(normalizedFile, fileCwd).then(function (claimed) {
               if (!claimed) openFileOriginal.apply(sidebar, args);

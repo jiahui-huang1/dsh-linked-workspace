@@ -139,6 +139,7 @@ assert.match(bundleSource, /\? 'abs' : 'remote'/, 'an absolute remote path is ma
 // native viewer, which reported "文件不存在" for the drive path.
 assert.match(bundleSource, /linkedLocalOwner/, 'a local path is matched against the workspaces\' local directories')
 assert.match(bundleSource, /claimLocalPath/, 'a local file is claimed into the directory tab')
+assert.match(bundleSource, /claimRelative/, 'a workspace-relative link is resolved before the native viewer')
 assert.match(bundleSource, /tabsFull/, 'a full slot table explains itself')
 assert.match(bundleSource, /rw-csv-wrap/, 'the table preview exists')
 assert.match(bundleSource, /csvWindow/, 'a big sheet renders only the visible window')

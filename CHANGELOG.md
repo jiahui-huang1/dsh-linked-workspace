@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Workspace-relative chat links are claimed too**: a link like `artifacts_local/bench.py` carries no
+  root, so it was handed to the native viewer, which answered "没有找到唯一匹配的路径". A relative path
+  with a directory is now resolved against the session workspace first (local directory, then remote root)
+  and then against the other workspaces; it is claimed only when the file really exists, so unrelated
+  relative paths still open natively.
+
 - **Chat links to local files of a linked workspace open in the panel**: only remote paths were matched
   against the workspace roots, so a drive path (`E:\...\utils\loss.py`) was left to the native viewer,
   which reported `文件不存在` for it. Local paths are now matched against each linked workspace's local
