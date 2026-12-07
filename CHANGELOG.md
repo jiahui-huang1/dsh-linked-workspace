@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.36.3 — 2026-12-07
+
+- **A chat link can no longer escape the workspace**: a relative path containing `.` or `..` is refused, and
+  the resolved local path is checked against the workspace's own local directory before a tab opens. Until now
+  `../file.md` was claimed and opened in the panel.
+- **Claiming is concurrent and bounded**: the session's workspace is tried first and the others in parallel, and
+  a link that belongs to nobody falls back to the native viewer after 300 ms instead of 624 ms. A late answer
+  cannot open a second tab.
+- **Dead hosts are skipped for a minute**: a workspace whose last probe failed with a connection error no longer
+  pays another timeout on every click.
+- **A claim refreshes the tree**: the panel re-lists its expanded directories and drops the row-stat cache, so a
+  file created after the last listing shows up with its real size; a hidden file also switches the tree back to
+  showing dot-files.
+- **"Recently opened" covers claims and search hits** (it only saw tree clicks) and gained a "clear the list" action.
+
 ## 0.36.2 — 2026-12-05
 
 - **Workspace-relative chat links are claimed too**: a link like `artifacts_local/bench.py` carries no
