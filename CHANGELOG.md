@@ -7,9 +7,9 @@
 - **A claim keeps its 2.5 s budget on a cold connection**: the session's workspace gets a longer window than the
   300 ms cross-workspace probe, so the first chat link of a session no longer falls back to the native viewer
   while the SSH connection is still being established.
-- **A claimed file is revealed in the tree**: the panel expands the parent folders and scrolls to the row. A folder
-  that appeared after the last listing still needs one manual refresh (the re-list only walks folders the tree
-  already has open).
+- **A claimed file is revealed in the tree**: the panel expands the parent folders and scrolls to the row. A
+  refresh now re-reads every folder the tree has open — including the root — so a folder created after the last
+  listing appears as well, and the local absolute-path claim closes the native tab it replaced.
 - **A failed claim no longer retries a dead host**: a workspace whose last probe failed with a connection error is
   skipped for a minute, so an offline server cannot add its timeout to every later click.
 - **Bulk close**: the file tab strip gained "close other clean tabs" and "close all clean tabs"; files with unsaved
