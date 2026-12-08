@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.37.0 — 2026-12-09
 
 - **The directory panel is a single tab**: opening it again from a workspace card or the + menu focuses the one
   already on screen instead of stacking another copy (three copies used to mean three trees and three polls).
