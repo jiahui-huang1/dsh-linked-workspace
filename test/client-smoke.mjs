@@ -122,6 +122,8 @@ assert.match(bundleSource, /revealSide/, 'the default reveal side is a stored pr
 assert.match(bundleSource, /ownedNativeTabs/, 'the hand-over remembers which native tabs are its own')
 assert.match(bundleSource, /takeRemotePath/, 'a chat link to a remote path is handed over to the workspace')
 assert.match(bundleSource, /revealKind/, 'the tree tab can reveal a folder instead of opening a file')
+assert.match(bundleSource, /revealPlan\(\{/, 'a file reveal expands the parent folder instead of the file itself')
+assert.match(bundleSource, /parentDirOf/, 'the parent folder is computed in a tested part')
 assert.match(bundleSource, /__lwClaimed/, 'the sidebar editor tab is claimed before it opens, not moved afterwards')
 assert.match(bundleSource, /focusSigRef/, 'the workspace dialog focuses once per tab instead of on every keystroke')
 assert.match(bundleSource, /late sidebar hand-over/, 'the claim is retried when dsh-better-sidebar registers late')

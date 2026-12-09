@@ -9,6 +9,7 @@ import { DEFAULT_THEME_ID, EDITOR_THEMES, getTheme } from '../src/parts/themes.j
 import { languageOf, tokenize } from '../src/parts/highlight.js'
 import { fileIconSpec } from '../src/parts/file-icons.js'
 import { attributeViolation, isInsideRoot, katexStyleViolation, normalizeUrlValue, resolveLinkTarget, urlAttributeViolation, urlSchemeOf } from '../src/parts/url-safety.js'
+import { parentDirOf, revealPlan } from '../src/parts/reveal.js'
 
 // ═══════════════════════════════════════════════════════════════════════════
 // themes.js
@@ -991,4 +992,56 @@ test('url safety: a link may not leave the workspace', () => {
   assert.equal(isInsideRoot('/shared_data/huangjh', '/etc/passwd'), false)
   assert.equal(isInsideRoot('D:\\work\\proj', 'D:/work/proj/a.md'), true)
   assert.equal(isInsideRoot('', '/anything'), false)
+})
+
+// ═══════════════════════════════════════════════════════════════════════════
+// reveal.js
+// ═══════════════════════════════════════════════════════════════════════════
+
+test('reveal: a file link lands on its folder, a folder link on itself', () => {
+  const root = '/shared_data_ssd1/huangjh/code'
+  // A file has no row of its own until its folder is listed, so the tree has to
+  // travel to the parent first. This is the case the chat link used to miss.
+  assert.deepEqual(revealPlan({ side: 'remote', root, path: root + '/docs/records/probe.json' }), {
+    side: 'remote',
+    dirPath: root + '/docs/records',
+    openFile: true,
+  })
+  assert.deepEqual(revealPlan({ side: 'remote', root, path: root + '/docs/records/probe.json', kind: 'dir' }), {
+    side: 'remote',
+    dirPath: root + '/docs/records/probe.json',
+    openFile: false,
+  })
+  // Windows spelling on the local side keeps its backslashes.
+  const local = revealPlan({ side: 'local', root: 'D:\\work\\proj', path: 'D:\\work\\proj\\docs\\a.md' })
+  assert.equal(local.dirPath, 'D:\\work\\proj\\docs')
+  assert.equal(local.openFile, true)
+})
+
+test('reveal: a link outside the workspace is left to the panel that owns it', () => {
+  const root = '/shared_data_ssd1/huangjh/code'
+  assert.equal(revealPlan({ side: 'remote', root, path: '/shared_data_hdd1/huangjh/other/a.json' }), null)
+  assert.equal(revealPlan({ side: 'remote', root, path: '/shared_data_ssd1/huangjh/code-sibling/a.json' }), null)
+  // The root itself is inside the root.
+  assert.deepEqual(revealPlan({ side: 'remote', root, path: root + '/' }), {
+    side: 'remote',
+    dirPath: '/shared_data_ssd1/huangjh',
+    openFile: true,
+  })
+  // No root on record: nothing to compare against, so the claim stands.
+  assert.equal(revealPlan({ side: 'remote', root: '', path: '/anywhere/a.json' }).dirPath, '/anywhere')
+  assert.equal(revealPlan({ side: 'remote', root, path: '' }), null)
+})
+
+test('reveal: parentDirOf stops at the root', () => {
+  assert.equal(parentDirOf('/shared_data/a/b.md'), '/shared_data/a')
+  // A trailing separator is part of the spelling, not part of the name: only
+  // files reach this helper (folders are revealed by revealPlan itself).
+  assert.equal(parentDirOf('/shared_data/a/'), '/shared_data')
+  assert.equal(parentDirOf('/a'), '/')
+  assert.equal(parentDirOf('/'), '')
+  assert.equal(parentDirOf('D:\\work\\proj\\a.md'), 'D:\\work\\proj')
+  assert.equal(parentDirOf('D:\\a.md'), 'D:/')
+  assert.equal(parentDirOf('D:/'), '')
+  assert.equal(parentDirOf(''), '')
 })

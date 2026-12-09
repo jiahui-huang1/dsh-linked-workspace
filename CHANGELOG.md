@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.37.1 — 2026-12-09
+
+- **A file link now lands in the tree**: a claimed file used to arrive as a tab only, so a remote workspace (whose
+  tree starts collapsed at the root) never showed where the file lived. The panel now reveals the file's folder,
+  expanding every level above it, and only a directory link is revealed as itself.
+- **A reveal for another workspace is no longer spent**: the panel first checks that the path sits under the
+  workspace it is showing; when it does not, the request is left for the panel that owns the path instead of
+  expanding a wrong branch and dropping it.
+- **Web previews read up to 16 MiB**: the HTML/Markdown viewer asks for `preview: true`, which lifts the read
+  ceiling from 2 MiB to 16 MiB on both the remote (`fs.read`) and the local (`local.read`) path. The editor keeps its
+  2 MiB read-only guard and saving keeps the 8 MiB write limit.
+
 ## 0.37.0 — 2026-12-09
 
 - **The directory panel is a single tab**: opening it again from a workspace card or the + menu focuses the one

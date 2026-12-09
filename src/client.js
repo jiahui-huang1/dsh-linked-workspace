@@ -98,9 +98,10 @@ window.__ModuleLoader__.load({
     // dead request does not stare back at the user forever.
     var TREE_LIST_TIMEOUT_MS = 20000;
     // HTML previews read the whole document (a plotly/figure page is one big
-    // inlined script), so they ask the Host for the 8 MB read cap instead of
-    // the editor's 2 MB one.
-    var PREVIEW_MAX_BYTES = 8 * 1024 * 1024;
+    // inlined script), so they ask the Host for the preview cap instead of the
+    // editor's 2 MB one: 16 MiB, which is also what fs.read/local.read return
+    // for `preview: true`.
+    var PREVIEW_MAX_BYTES = 16 * 1024 * 1024;
     // Connection state is a live fact, not a property of the workspace: the
     // sidebar rows and the hover card poll the Host so a dropped socket turns
     // red within a few seconds and a recovered one turns back. The call reads
@@ -7100,22 +7101,31 @@ function rememberShowHidden(value) {
         if (!exists) setSelectedKey(sources[0].key);
       }, [sources.length, selectedKey]);
 
-      // Reveal a chat artifact: the tab meta carries the workspace-relative
-      // path, and every new reveal bumps revealAt so repeats still fire.
+      // Reveal a chat artifact: the tab meta carries the path, and every new
+      // reveal bumps revealAt so repeats still fire.
       var revealedRef = useRef('');
       useEffect(function () {
         var wanted = tabMeta.revealPath ? String(tabMeta.revealPath) : '';
         if (!wanted || !selected) return;
-        var stamp = String(tabMeta.revealAt || '') + ':' + wanted + ':' + String(tabMeta.revealKind || '');
+        var side = tabMeta.revealSide === 'local' && !remoteOnly ? 'local' : 'remote';
+        // The claim names a workspace; acting before this panel shows that one
+        // would open the file against another root and burn the reveal, because
+        // the folder is not under the tree on screen.
+        var plan = revealPlan({
+          side: side,
+          root: side === 'local' ? selected.localPath : selected.remotePath,
+          path: wanted,
+          kind: tabMeta.revealKind,
+        });
+        if (!plan) return;
+        var stamp = String(tabMeta.revealAt || '') + ':' + wanted + ':' + String(tabMeta.revealKind || '') + ':' + selected.key;
         if (revealedRef.current === stamp) return;
         revealedRef.current = stamp;
-        var side = tabMeta.revealSide === 'local' && !remoteOnly ? 'local' : 'remote';
-        if (tabMeta.revealKind === 'dir') {
-          // Nothing to open: land the reader on the folder in the tree.
-          setRevealDir({ side: side, path: wanted, at: Date.now() });
-          return;
-        }
-        openInternalFile(side, wanted, { pinned: true });
+        // A file link has to land in the tree as well, not only in its own tab:
+        // the row appears once its folder is expanded and listed, which is how
+        // a remote workspace shows where the opened file actually lives.
+        if (plan.dirPath) setRevealDir({ side: side, path: plan.dirPath, at: Date.now() });
+        if (plan.openFile) openInternalFile(side, wanted, { pinned: true });
       }, [tabMeta.revealPath, tabMeta.revealAt, tabMeta.revealSide, tabMeta.revealKind, selected && selected.key]);
 
       var scopeRef = selected ? sourceScopeOf(selected) : null;

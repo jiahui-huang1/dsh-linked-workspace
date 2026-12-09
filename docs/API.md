@@ -78,7 +78,7 @@ scope root, or absolute inside it.
 | `remote_workspaces.remove` | `{ id }` | `{ removedWorkspace, removedPlaceholder }` |
 | `remote_workspaces.test` | `{ id }` | `{ ok, latencyMs?, exists?, type?, error? }` (a missing directory comes back as `exists: false` and leaves the host's connection state untouched) |
 | `fs.list` | `{ linkedId?/remoteId?, path, limit?, offset? }` | `{ path, entries: RemoteEntry[], total, offset, limit, hasMore }` (default 500, max 5000). Listings are cached for 5 s for `offset > 0`; writes, mkdir, rename, move, delete, copy and transfers invalidate the cache. |
-| `fs.read` | `{ linkedId?/remoteId?, path, maxBytes? }` | `FileRead` |
+| `fs.read` | `{ linkedId?/remoteId?, path, maxBytes?, preview? }` | `FileRead` (`preview: true` lifts the ceiling to 16 MiB for the HTML/Markdown viewer; the editor path stays at 2 MiB) |
 | `media.read` | `{ linkedId?/remoteId?, path }` | `{ path, size, mtime, mime, base64 }` (PNG/JPG/GIF/WebP/BMP/ICO/AVIF/SVG, max 24 MB) |
 | `media.readOutside` | `{ linkedId?/remoteId?, path }` | `{ path, size, mtime, mime, base64 }` (same types as `media.read`, inline only up to 8 MB; past that it answers `FS_TOO_LARGE` and the viewer offers the download) |
 | `fs.write` | `{ linkedId?/remoteId?, path, content, expectedMtime?, createOnly? }` | `{ path, size, mtime }` (`createOnly: true`: existing target → 409) |
@@ -131,7 +131,7 @@ scope root, or absolute inside it.
 | `fs.edit` | `{ linkedId?/remoteId?, path, app? }` | `{ localPath, size }` (opens Notepad/default app) |
 | `fs.copy` | `{ linkedId?/remoteId?, path, targetDir? }` | `{ path, files }` |
 | `fs.chmod` | `{ linkedId?/remoteId?, path, mode }` | stat |
-| `local.read` | `{ path }` | `{ path, content, size, mtime, truncated, binary, tooLarge, editable }` |
+| `local.read` | `{ path, preview? }` | `{ path, content, size, mtime, truncated, binary, tooLarge, editable }` (`preview: true` applies the same 16 MiB viewer ceiling; `editable` is still capped at 2 MiB) |
 | `local.media` | `{ path }` | `{ path, size, mtime, mime, base64 }` (max 24 MB) |
 | `local.write` | `{ path, content, expectedMtime? }` | `{ path, size, mtime }` |
 | `local.stat` | `{ path }` | `{ path, type, size, mtime, mode }` |
