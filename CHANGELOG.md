@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.37.2 — 2026-12-10
+
+- **Bulk close moved onto the tab**: the two icon buttons that used to sit at the right edge of the file tab strip
+  are gone. Right-click any file tab and the menu offers **Close other clean tabs** / **Close all clean tabs**, both
+  acting on the tab that was clicked.
+- **A tab with unsaved edits is never closed by them**: the entries are disabled when nothing clean is left to
+  close, and a greyed line under them names the dirty tabs that stay open.
+
 ## 0.37.1 — 2026-12-09
 
 - **A file link now lands in the tree**: a claimed file used to arrive as a tab only, so a remote workspace (whose

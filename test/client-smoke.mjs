@@ -126,6 +126,7 @@ assert.match(bundleSource, /revealPlan\(\{/, 'a file reveal expands the parent f
 assert.match(bundleSource, /parentDirOf/, 'the parent folder is computed in a tested part')
 assert.match(bundleSource, /__lwClaimed/, 'the sidebar editor tab is claimed before it opens, not moved afterwards')
 assert.match(bundleSource, /focusSigRef/, 'the workspace dialog focuses once per tab instead of on every keystroke')
+assert.match(bundleSource, /buildTabMenuItems/, 'a file tab carries its bulk-close actions in a right-click menu')
 assert.match(bundleSource, /late sidebar hand-over/, 'the claim is retried when dsh-better-sidebar registers late')
 assert.match(bundleSource, /openFileOriginal/, 'references that open through openFile are claimed too')
 assert.match(bundleSource, /outsideLoadMore/, 'the outside view can page past the first window')
