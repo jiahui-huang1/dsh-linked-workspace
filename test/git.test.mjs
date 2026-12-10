@@ -34,7 +34,10 @@ import {
   remoteSearch,
 } from '../lib/git.js'
 
-const REMOTE_HOST_NAME = 'RTX-PRO-6000-1'
+// `RW_TEST_HOST` retargets the remote half at another node (node1 is the default
+// because it is the machine these paths were written against); every node sees
+// the same shared storage, so a node that happens to be down can be swapped out.
+const REMOTE_HOST_NAME = process.env.RW_TEST_HOST || 'RTX-PRO-6000-1'
 const REMOTE_REPO = '/shared_data_ssd1/huangjh/code/projects_weather_prediction/nsl-wp'
 const REMOTE_META_DIR = '/shared_data_ssd1/huangjh'
 const KNOWN_HOSTS_FILE = path.join(tmpdir(), `dshrw-git-test-known-hosts-${process.pid}.json`)
