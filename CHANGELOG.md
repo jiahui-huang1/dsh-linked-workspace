@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.38.0 — 2026-12-11
 
 - **Links in the tree are links again**: a symbolic link now shows up as a link row instead of being flattened into
   a folder or a file. On the remote side a link to a folder expands and opens like a folder, a link to a file opens
