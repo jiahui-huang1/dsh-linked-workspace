@@ -77,9 +77,9 @@ scope root, or absolute inside it.
 | `remote_workspaces.update` | `{ id, name? }` | `{ workspace }` |
 | `remote_workspaces.remove` | `{ id }` | `{ removedWorkspace, removedPlaceholder }` |
 | `remote_workspaces.test` | `{ id }` | `{ ok, latencyMs?, exists?, type?, error? }` (a missing directory comes back as `exists: false` and leaves the host's connection state untouched) |
-| `fs.list` | `{ linkedId?/remoteId?, path, limit?, offset? }` | `{ path, entries: RemoteEntry[], total, offset, limit, hasMore }` (default 500, max 5000). Listings are cached for 5 s for `offset > 0`; writes, mkdir, rename, move, delete, copy and transfers invalidate the cache. |
-| `fs.read` | `{ linkedId?/remoteId?, path, maxBytes?, preview? }` | `FileRead` (`preview: true` lifts the ceiling to 16 MiB for the HTML/Markdown viewer; the editor path stays at 2 MiB) |
-| `media.read` | `{ linkedId?/remoteId?, path }` | `{ path, size, mtime, mime, base64 }` (PNG/JPG/GIF/WebP/BMP/ICO/AVIF/SVG, max 24 MB) |
+| `fs.list` | `{ linkedId?/remoteId?, path, limit?, offset? }` | `{ path, entries: RemoteEntry[], total, offset, limit, hasMore }` (default 500, max 5000). A link is reported as `type: 'symlink'` plus `linkTarget: 'dir' | 'file' | 'broken'` (up to 200 links per listing are probed, 8 at a time). Listings are cached for 5 s for `offset > 0`; writes, mkdir, rename, move, delete, copy and transfers invalidate the cache. |
+| `fs.read` | `{ linkedId?/remoteId?, path, maxBytes?, preview? }` | `FileRead` (`preview: true` lifts the ceiling to 16 MiB for the HTML/Markdown viewer; the editor path stays at 2 MiB). A link is followed and read as its target; a link whose target is gone answers `FS_NOT_FOUND`. |
+| `media.read` | `{ linkedId?/remoteId?, path }` | `{ path, size, mtime, mime, base64 }` (PNG/JPG/GIF/WebP/BMP/ICO/AVIF/SVG, max 24 MB; a link is followed like `fs.read`) |
 | `media.readOutside` | `{ linkedId?/remoteId?, path }` | `{ path, size, mtime, mime, base64 }` (same types as `media.read`, inline only up to 8 MB; past that it answers `FS_TOO_LARGE` and the viewer offers the download) |
 | `fs.write` | `{ linkedId?/remoteId?, path, content, expectedMtime?, createOnly? }` | `{ path, size, mtime }` (`createOnly: true`: existing target → 409) |
 | `fs.stat` | `{ linkedId?/remoteId?, path }` | `{ path, relative, type, size, mtime, mode }` |
@@ -100,7 +100,7 @@ scope root, or absolute inside it.
 | `linked.sync` | `{ id, maxFiles?, maxBytes? }` | `{ job: SyncJob }` (starts a background job) |
 | `linked.syncStatus` | `{ id }` | `{ job: SyncJob | null }` |
 | `linked.syncCancel` | `{ id }` | `{ cancelled: boolean }` |
-| `local.list` | `{ path, limit?, offset? }` | `{ path, entries: [{ name, path, type, size, mtime }], total, offset, limit, hasMore }` |
+| `local.list` | `{ path, limit?, offset? }` | `{ path, entries: [{ name, path, type, size, mtime, linkTarget? }], total, offset, limit, hasMore }` (`type` is `'dir'`, `'file'` or `'symlink'`; a link also carries `linkTarget: 'dir' | 'file' | 'broken'`, and a broken link is listed instead of being skipped). Only the rows of the requested page are `stat`-ed. |
 | `local.openExternal` | `{ path }` | `{ opened, path }` |
 | `local.openUrl` | `{ url }` | `{ opened, url }` (only `http:`, `https:`, `mailto:` and `tel:`; the preview hands external links here instead of navigating — anything else is `BAD_REQUEST`) |
 | `local.reveal` | `{ path }` | `{ opened, folder }` (absolute local path; opens the file manager with the file selected, or the folder itself) |
@@ -127,7 +127,7 @@ scope root, or absolute inside it.
 | `fs.transfer` | `{ linkedId?/remoteId?, path, paths?, jobId? }` | `{ files, bytes, skipped, truncated, dest }` (with `jobId` the run is tracked and can be polled/cancelled) |
 | `fs.transferProgress` | `{ jobId }` | `{ job: { id, files, bytes, skipped, state, cancelled, reason } \| null }` (`state` is `running`, `done`, `cancelled` or `failed`; jobs are dropped after 5 minutes) |
 | `fs.transferCancel` | `{ jobId }` | `{ cancelled }` (asks the running transfer to stop; it finishes the file in flight, then reports `CANCELLED`) |
-| `fs.download` | `{ linkedId?/remoteId?, path }` | `{ path, files, bytes, skipped, truncated }` |
+| `fs.download` | `{ linkedId?/remoteId?, path, targetDir? }` | `{ path, files, bytes, skipped, truncated }` (`targetDir`: absolute local folder that must already exist; omitted → `~/Downloads`) |
 | `fs.edit` | `{ linkedId?/remoteId?, path, app? }` | `{ localPath, size }` (opens Notepad/default app) |
 | `fs.copy` | `{ linkedId?/remoteId?, path, targetDir? }` | `{ path, files }` |
 | `fs.chmod` | `{ linkedId?/remoteId?, path, mode }` | stat |
@@ -138,7 +138,7 @@ scope root, or absolute inside it.
 | `local.import` | `{ dir, paths }` | `{ dir, copied, skipped }` (copies OS files into `dir`, ≤50 files, 64 MB each) |
 | `local.rename` | `{ from, to }` | `{ path }` |
 | `local.move` | `{ path, targetDir?, root? }` | `{ path, type }` (same local tree; collision → 409) |
-| `local.delete` | `{ path, root? }` | `{}` (recursive) |
+| `local.delete` | `{ path, root? }` | `{}` (recursive for a folder; a symlink or junction is removed as a link and its target is left untouched) |
 | `local.copy` | `{ path, targetDir? }` | `{ path, type }` |
 | `local.newFile` | `{ path }` | `{ path }` (existing target → 409) |
 | `local.chmod` | `{ path, mode }` | `{ path, mode }` |

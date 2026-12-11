@@ -1013,6 +1013,7 @@ function openTreeTabAt(ctx, options, scope) {
       ctxTransfer: '传输（下载到 .remote）',
       ctxTransferLocal: '传输（到远程目录）',
       ctxDownload: '下载到默认文件夹',
+      ctxDownloadTo: '另存到文件夹…',
       ctxQueue: '队列',
       ctxOpen: '打开',
       ctxNotepad: '用记事本打开副本（不回写）',
@@ -1081,12 +1082,20 @@ function openTreeTabAt(ctx, options, scope) {
       close: '关闭',
       confirm: '确定',
       queueClear: '清空已完成',
+      queueRetryAll: '全部重试失败项（{{count}}）',
       tooManyTabs: '同时打开的文件标签已达上限（12 个），请先关闭一些标签。',
       transferSelected: '传输所选文件/文件夹',
       transferNeedsLinked: '传输只在联动工作区可用（远端 → 本地）',
       selectFirst: '先在目录树中选择一个远端文件或文件夹。',
       showHidden: '显示以 . 开头的文件',
       hideHidden: '不显示以 . 开头的文件',
+      sortName: '名称',
+      sortMtime: '时间',
+      sortTitle: '文件夹优先；点按切换排序：名称 / 最新在前',
+      linkBroken: '链接已失效',
+      downloadToTitle: '选择下载位置',
+      ctxPruneBroken: '删除失效的链接',
+      pruneBrokenNone: '这个文件夹里没有失效的链接',
       syncStarting: '正在启动同步…',
       syncRunning: '同步中：{{files}} 个文件 / {{size}}',
       syncDone2: '同步完成：{{files}} 个文件（{{size}}）',
@@ -1648,6 +1657,7 @@ function openTreeTabAt(ctx, options, scope) {
       ctxTransfer: 'Transfer (download to .remote)',
       ctxTransferLocal: 'Transfer (to remote directory)',
       ctxDownload: 'Download to default folder',
+      ctxDownloadTo: 'Save to folder…',
       ctxQueue: 'Queue',
       ctxOpen: 'Open',
       ctxNotepad: 'Open a copy in Notepad (edits are not written back)',
@@ -1716,12 +1726,20 @@ function openTreeTabAt(ctx, options, scope) {
       close: 'Close',
       confirm: 'OK',
       queueClear: 'Clear finished',
+      queueRetryAll: 'Retry failed ({{count}})',
       tooManyTabs: 'At most 12 file tabs can be open at once; close one first.',
       transferSelected: 'Transfer the selected file/folder',
       transferNeedsLinked: 'Transfer needs a linked workspace (remote → local)',
       selectFirst: 'Select a remote file or folder in the tree first.',
       showHidden: 'Show dotfiles (names starting with .)',
       hideHidden: 'Hide dotfiles (names starting with .)',
+      sortName: 'Name',
+      sortMtime: 'Time',
+      sortTitle: 'Folders first; click to sort by name or newest first',
+      linkBroken: 'broken link',
+      downloadToTitle: 'Choose where to save',
+      ctxPruneBroken: 'Remove broken links',
+      pruneBrokenNone: 'This folder has no broken links',
       syncStarting: 'Starting sync…',
       syncRunning: 'Syncing: {{files}} files / {{size}}',
       syncDone2: 'Sync finished: {{files}} files ({{size}})',
@@ -2283,6 +2301,8 @@ function openTreeTabAt(ctx, options, scope) {
       '.rw-settings-tab .rw-root{max-width:none}',
       '.rw-tree-toolbar-title{font-size:12px;line-height:18px;font-weight:600;color:var(--dsw-alias-label-secondary);flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
       '.rw-icon-btn{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;border-radius:6px;border:0;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}',
+      '.rw-icon-btn.rw-sort-btn{width:auto;min-width:34px;padding:0 6px;font-size:11px;letter-spacing:0}',
+      '.rw-row-tag{margin-left:6px;padding:0 4px;border-radius:4px;font-size:10px;line-height:15px;flex:none;color:var(--dsw-alias-state-warning-primary,#b7791f);background:var(--dsw-alias-state-warning-surface,rgba(183,121,31,.12))}',
       '.rw-icon-btn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12));color:var(--dsw-alias-label-primary)}',
       '.rw-tree-group{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}',
       '.rw-tree-group-label{display:flex;align-items:center;gap:6px;padding:2px 6px;font-size:10.5px;line-height:16px;letter-spacing:.03em;text-transform:uppercase;color:var(--dsw-alias-label-tertiary)}',
@@ -4937,26 +4957,19 @@ function openTreeTabAt(ctx, options, scope) {
             var next = new Map(previous.entries);
             var existing = next.get(path) || {};
             var fresh = applyEntries(result.entries || []);
-            var freshPaths = new Set(fresh.map(function (entry) { return entry.path; }));
-            // Keep rows beyond the refreshed page so a silent refresh cannot
-            // shrink a list the user scrolled many pages into.
             // A silent refresh asks for at least as many rows as were already
             // loaded, so the page it gets back is authoritative: a row that
             // disappeared because the file was renamed or deleted elsewhere has
             // to go, or it lingers as a phantom that fails with ENOENT when the
             // user clicks it.
-            var previousRaw = Number(existing.raw) || 0;
-            var retained = silent && previousRaw > pageRaw
-              ? (existing.entries || []).filter(function (entry) { return !freshPaths.has(entry.path); })
-              : [];
             var pageRaw = (result.entries || []).length;
             var raw = silent ? Math.max(Number(existing.raw) || 0, pageRaw) : pageRaw;
-            var total = Number(result.total) || pageRaw + retained.length;
+            var total = Number(result.total) || pageRaw;
             next.set(path, {
               loading: false,
               error: null,
               loaded: true,
-              entries: fresh.concat(retained),
+              entries: fresh,
               raw: raw,
               total: total,
               // A silent refresh asks for `keep` rows; when everything is already
@@ -5249,6 +5262,14 @@ function openTreeTabAt(ctx, options, scope) {
             title: t('toggleDirectory'),
             onClick: props.onToggleDirectory,
           }, IconPanelRight(14)),
+          props.onToggleSort
+            ? h('button', {
+              type: 'button',
+              className: 'rw-icon-btn rw-sort-btn' + (props.sortMode === 'mtime' ? ' is-on' : ''),
+              title: t('sortTitle'),
+              onClick: props.onToggleSort,
+            }, props.sortMode === 'mtime' ? t('sortMtime') : t('sortName'))
+            : null,
           h('button', {
             type: 'button',
             className: 'rw-icon-btn' + (props.showHidden ? ' is-on' : ''),
@@ -5562,6 +5583,24 @@ function readShowHidden() {
 function rememberShowHidden(value) {
   try {
     window.localStorage.setItem(SHOW_HIDDEN_KEY, value ? '1' : '0');
+  } catch (error) {
+    /* ignore quota / private mode */
+  }
+}
+var TREE_SORT_KEY = 'dsh-linked-workspace:tree-sort';
+
+function readTreeSort() {
+  try {
+    if (window.localStorage.getItem(TREE_SORT_KEY) === 'mtime') return 'mtime';
+  } catch (error) {
+    /* private mode: fall through to the default */
+  }
+  return 'name';
+}
+
+function rememberTreeSort(value) {
+  try {
+    window.localStorage.setItem(TREE_SORT_KEY, value === 'mtime' ? 'mtime' : 'name');
   } catch (error) {
     /* ignore quota / private mode */
   }
@@ -6257,6 +6296,10 @@ function rememberShowHidden(value) {
             }))
           : null,
         h('div', { className: 'rw-dialog-actions' },
+          props.onRetryAll && props.queue.some(function (entry) { return entry.state === 'error'; })
+            ? h('button', { type: 'button', className: 'rw-btn rw-btn-sm', onClick: props.onRetryAll },
+              props.t('queueRetryAll', { count: props.queue.filter(function (entry) { return entry.state === 'error'; }).length }))
+            : null,
           props.queue.some(function (entry) { return entry.state === 'done' || entry.state === 'error'; })
             ? h('button', { type: 'button', className: 'rw-btn rw-btn-sm', onClick: props.onClear }, props.t('queueClear'))
             : null,
@@ -7015,6 +7058,9 @@ function rememberShowHidden(value) {
       var showHiddenState = useState(readShowHidden);
       var showHidden = showHiddenState[0];
       var setShowHidden = showHiddenState[1];
+      var treeSortState = useState(readTreeSort);
+      var treeSort = treeSortState[0];
+      var setTreeSort = treeSortState[1];
       // A refresh only reloads this bundle, so the running Host may be older.
       var hostStaleState = useState(false);
       var hostStale = hostStaleState[0];
@@ -7950,7 +7996,7 @@ function rememberShowHidden(value) {
       }
 
       function downloadEntry(entry) {
-        return apiCall('fs.download', Object.assign({ path: entry.path }, scopeParams(scopeRef))).then(function (result) {
+        return apiCall('fs.download', Object.assign({ path: entry.path, targetDir: entry.targetDir }, scopeParams(scopeRef))).then(function (result) {
           var files = typeof result.files === 'number' ? result.files : 1;
           var bytes = typeof result.bytes === 'number' ? result.bytes : 0;
           var summary = result.files === 1 && !result.truncated
@@ -7989,6 +8035,24 @@ function rememberShowHidden(value) {
           if (failed) text += ' · ' + t('downloadFailed', { count: failed });
           showNotice(truncated || skipped || failed ? 'warn' : 'success', text);
         });
+      }
+
+      /** Offer to delete every link in one folder whose target is gone. */
+      function pruneBrokenLinks(side, dirPath) {
+        var request = side === 'local'
+          ? apiCall('local.list', { path: dirPath, limit: TREE_PAGE_MAX })
+          : apiCall('fs.list', Object.assign({ path: dirPath, limit: TREE_PAGE_MAX }, scopeParams(scopeRef)));
+        request.then(function (result) {
+          var broken = (result.entries || []).filter(function (entry) { return rowIsBrokenLink(entry); });
+          if (broken.length === 0) {
+            showNotice('info', t('pruneBrokenNone'));
+            return;
+          }
+          setDialog({
+            kind: 'deleteMany',
+            entries: broken.map(function (entry) { return { side: side, path: entry.path, name: entry.name, isDir: false }; }),
+          });
+        }).catch(noticeError);
       }
 
       /**
@@ -8519,6 +8583,9 @@ function rememberShowHidden(value) {
             items.push({ label: t('ctxTransfer'), onSelect: function () { enqueueTransfer('remote', menu.path, menu.name); } });
           }
           items.push({ label: t('ctxDownload'), onSelect: function () { downloadEntry(menu); } });
+          items.push({ label: t('ctxDownloadTo'), onSelect: function () {
+            setDialog({ kind: 'downloadTo', path: menu.path, name: menu.name });
+          } });
           if (hasLocal) {
             items.push({ label: t('ctxQueue'), onSelect: function () { setDialog({ kind: 'queue' }); } });
           }
@@ -8584,6 +8651,7 @@ function rememberShowHidden(value) {
           items.push({ separator: true });
           items.push({ label: t('ctxTerminalHere'), onSelect: function () { openTerminal(menu.side, menu.path); } });
           items = items.concat(newEntryMenuItems(menu, t, setDialog));
+          items.push({ label: t('ctxPruneBroken'), onSelect: function () { pruneBrokenLinks(menu.side, menu.path); } });
         }
         if (menu.isDir && menu.side === 'remote' && hasLocal) {
           items.push({ label: t('ctxCompare'), onSelect: function () { openCompare(menu.path); } });
@@ -8649,8 +8717,24 @@ function rememberShowHidden(value) {
               setQueueList(queueRef.current.slice());
             },
             onRetry: function (entry) { enqueueTransfer(entry.side, entry.path, entry.label); },
+            onRetryAll: function () {
+              queueRef.current.filter(function (entry) { return entry.state === 'error'; }).forEach(function (entry) {
+                enqueueTransfer(entry.side, entry.path, entry.label);
+              });
+            },
             onCancel: cancelTransfer,
           });
+        }
+        if (dialog.kind === 'downloadTo') {
+          return h(DialogShell, { title: t('downloadToTitle'), onClose: function () { setDialog(null); } },
+            h(LocalPathPicker, {
+              t: t,
+              locale: locale,
+              onPick: function (folder) {
+                setDialog(null);
+                downloadEntry({ path: dialog.path, name: dialog.name, targetDir: folder });
+              },
+            }));
         }
         if (dialog.kind === 'delete') {
           return h(ConfirmDialog, {
@@ -8936,6 +9020,7 @@ function rememberShowHidden(value) {
             t: t,
             locale: locale,
             showHidden: showHidden,
+            sortMode: treeSort,
             selectedPath: selectedEntry && selectedEntry.side === 'remote' ? selectedEntry.path : '',
             selectedPaths: selectionFor('remote').map(function (item) { return item.path; }),
             onSelectPath: function (info) { updateSelection('remote', info); },
@@ -8965,6 +9050,7 @@ function rememberShowHidden(value) {
               t: t,
               locale: locale,
               showHidden: showHidden,
+            sortMode: treeSort,
               selectedPath: selectedEntry && selectedEntry.side === 'local' ? selectedEntry.path : '',
               selectedPaths: selectionFor('local').map(function (item) { return item.path; }),
               onSelectPath: function (info) { updateSelection('local', info); },
@@ -9084,6 +9170,12 @@ function rememberShowHidden(value) {
           rememberShowHidden(next);
           setShowHidden(next);
         },
+          sortMode: treeSort,
+          onToggleSort: function () {
+            var next = treeSort === 'mtime' ? 'name' : 'mtime';
+            rememberTreeSort(next);
+            setTreeSort(next);
+          },
           transferEnabled: selected.kind === 'linked' && (multi.length > 0 || Boolean(selectedEntry)),
           transferTitle: selected.kind === 'linked' ? undefined : t('transferNeedsLinked'),
           transferSelected: function () {
@@ -9665,6 +9757,36 @@ function rememberShowHidden(value) {
       }).catch(function () { /* a tooltip is not worth a notice */ });
     }
 
+    /** A row behaves like a folder when it is one, or a link that resolves to one. */
+    function rowIsDir(entry) {
+      return Boolean(entry) && (entry.type === 'dir' || entry.linkTarget === 'dir');
+    }
+
+    /** A link whose target no longer exists (the Host could not resolve it). */
+    function rowIsBrokenLink(entry) {
+      return Boolean(entry) && entry.type === 'symlink' && entry.linkTarget === 'broken';
+    }
+
+    /**
+     * Display order for one directory: folders first, then name or newest
+     * first. Sorting lives in the client so switching it never re-fetches.
+     */
+    function orderTreeEntries(entries, sortMode) {
+      var list = (entries || []).slice();
+      var byTime = sortMode === 'mtime';
+      list.sort(function (left, right) {
+        var leftDir = rowIsDir(left);
+        var rightDir = rowIsDir(right);
+        if (leftDir !== rightDir) return leftDir ? -1 : 1;
+        if (byTime) {
+          var delta = (Number(right.mtime) || 0) - (Number(left.mtime) || 0);
+          if (delta !== 0) return delta;
+        }
+        return String(left.name).localeCompare(String(right.name));
+      });
+      return list;
+    }
+
     function TreeDirectory(props) {
       var path = props.path;
       var name = props.name;
@@ -9682,8 +9804,9 @@ function rememberShowHidden(value) {
       var selectedPath = props.selectedPath;
       var isOpen = expanded.has(path);
       var entry = state.entries.get(path) || { loading: false, error: null, entries: [] };
-      var childSiblings = entry.entries.map(function (item) {
-        return { path: item.path, name: item.name, isDir: item.type === 'dir' };
+      var shownEntries = orderTreeEntries(entry.entries, props.sortMode);
+      var childSiblings = shownEntries.map(function (item) {
+        return { path: item.path, name: item.name, isDir: rowIsDir(item) };
       });
       // Hovering over a collapsed folder during a drag expands it after a short
       // delay, so dropping into a nested folder does not require two passes.
@@ -9735,8 +9858,8 @@ function rememberShowHidden(value) {
         }, IconAlert(12), messageOf(entry.error, t, locale)));
         else if (entry.entries.length === 0) children.push(h('div', { key: 'empty', className: 'rw-row-msg' }, t('noEntries')));
         else {
-          entry.entries.forEach(function (child) {
-            if (child.type === 'dir') {
+          shownEntries.forEach(function (child) {
+            if (rowIsDir(child)) {
               children.push(h(TreeDirectory, {
                 key: child.path,
                 path: child.path,
@@ -9772,7 +9895,7 @@ function rememberShowHidden(value) {
                 'aria-selected': active,
                 className: 'rw-row' + (active ? ' is-active' : ''),
                 style: { paddingLeft: 6 + (depth + 1) * 12 },
-                title: child.path,
+                title: rowIsBrokenLink(child) ? child.path + '\n' + t('linkBroken') : child.path,
                 draggable: Boolean(props.onDragStart),
                 onDragStart: function (event) {
                   if (props.onDragStart) props.onDragStart(event, { path: child.path, name: child.name, isDir: false });
@@ -9811,6 +9934,7 @@ function rememberShowHidden(value) {
                 h('span', { className: 'rw-chevron' }),
                 h(FileGlyph, { name: child.name, size: 13 }),
                 h('span', { className: 'rw-row-name' }, child.name),
+                rowIsBrokenLink(child) ? h('span', { className: 'rw-row-tag' }, t('linkBroken')) : null,
                 h('span', { className: 'rw-row-size' }, formatBytes(child.size))));
             }
           });
@@ -9852,8 +9976,22 @@ function rememberShowHidden(value) {
             decorateRowStat(event.currentTarget, props.statSide || 'remote', path, source, t, locale);
           },
           onKeyDown: function (event) {
-            if (event.key === 'ArrowRight' && !isOpen) { event.preventDefault(); toggle(path); }
-            else if (event.key === 'ArrowLeft' && isOpen) { event.preventDefault(); toggle(path); }
+            if (event.key === 'ArrowRight') {
+              event.preventDefault();
+              if (!isOpen) { toggle(path); return; }
+              var group = event.currentTarget.nextElementSibling;
+              var first = group ? group.querySelector('[role="treeitem"]') : null;
+              if (first) first.focus();
+            } else if (event.key === 'ArrowLeft') {
+              event.preventDefault();
+              if (isOpen) { toggle(path); return; }
+              // The header sits inside the parent folder's wrapper, so the
+              // parent is found from the element that contains it.
+              var host = event.currentTarget.parentElement;
+              var owner = host ? host.closest('[data-dir-path]') : null;
+              var header = owner ? owner.previousElementSibling : null;
+              if (header && String(header.getAttribute('role')) === 'treeitem') header.focus();
+            }
           },
           onDragOver: function (event) {
             if (!props.onDropOnPath) return;

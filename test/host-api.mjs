@@ -10,7 +10,7 @@
  * mirror + sync → remove). Only temporary paths are created on either side.
  */
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply, name } from '../lib/index.js'
@@ -473,6 +473,14 @@ async function main() {
     const downloaded = await ok('fs.download', { linkedId: link.id, path: `${REMOTE_LINK_DIR}/b.txt` })
     assert.equal(existsSync(downloaded.path), true)
     rmSync(downloaded.path, { force: true })
+    // A download can land in a folder the user picked; a missing one is refused.
+    const downloadFolder = join(localRoot, 'download-here')
+    mkdirSync(downloadFolder, { recursive: true })
+    const targeted = await ok('fs.download', { linkedId: link.id, path: `${REMOTE_LINK_DIR}/b.txt`, targetDir: downloadFolder })
+    assert.equal(targeted.path, join(downloadFolder, 'b.txt'))
+    assert.equal(existsSync(targeted.path), true)
+    rmSync(targeted.path, { force: true })
+    await fail('fs.download', { linkedId: link.id, path: `${REMOTE_LINK_DIR}/b.txt`, targetDir: join(localRoot, 'no-such-folder') }, 400)
     const localStat = await ok('local.stat', { path: localRoot })
     assert.equal(localStat.type, 'dir')
     const localCopied = await ok('local.copy', { path: join(localRoot, 'local-copy.txt'), targetDir: localRoot })
@@ -1096,6 +1104,26 @@ async function main() {
     const localListing = await ok('local.list', { path: localRoot })
     assert.ok(localListing.entries.some((entry) => entry.name === 'local-copy.txt'))
     assert.ok(localListing.entries.some((entry) => entry.name === 'nested'))
+    // A link stays a link: its target decides whether it opens as a folder,
+    // and a link with no target is still listed instead of vanishing.
+    const linkTargetDir = join(localRoot, 'link-target')
+    mkdirSync(linkTargetDir, { recursive: true })
+    symlinkSync(linkTargetDir, join(localRoot, 'link-live'), 'junction')
+    symlinkSync(join(localRoot, 'link-gone'), join(localRoot, 'link-broken'), 'junction')
+    const linkListing = await ok('local.list', { path: localRoot })
+    const liveLink = linkListing.entries.find((entry) => entry.name === 'link-live')
+    const brokenLink = linkListing.entries.find((entry) => entry.name === 'link-broken')
+    assert.equal(liveLink && liveLink.type, 'symlink', 'a live link keeps its own type')
+    assert.equal(liveLink && liveLink.linkTarget, 'dir', 'a link to a folder opens as a folder')
+    assert.equal(brokenLink && brokenLink.type, 'symlink', 'a broken link is still listed')
+    assert.equal(brokenLink && brokenLink.linkTarget, 'broken')
+    // Removing a link must not walk into its target.
+    writeFileSync(join(linkTargetDir, 'keep.txt'), 'keep\n')
+    await ok('local.delete', { path: join(localRoot, 'link-live') })
+    assert.equal(existsSync(join(linkTargetDir, 'keep.txt')), true, 'removing a link leaves its target alone')
+    await ok('local.delete', { path: join(localRoot, 'link-broken') })
+    assert.equal(existsSync(join(localRoot, 'link-broken')), false, 'a broken link is removable')
+    rmSync(linkTargetDir, { recursive: true, force: true })
     writeFileSync(join(localRoot, 'local-note.txt'), 'local note\n')
     const localSearchResult = await ok('fs.search', { linkedId: link.id, side: 'local', query: 'local-note' })
     assert.ok(localSearchResult.entries.some((entry) => entry.relative.includes('local-note.txt')))

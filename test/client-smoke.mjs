@@ -167,6 +167,11 @@ assert.match(bundleSource, /rw-html-source/, 'an HTML page can be edited, not on
 assert.match(bundleSource, /function rawFileUrl/, 'documents and images are served by the read-only byte route')
 assert.match(bundleSource, /rw-doc-frame/, 'PDF and Office open in the browser viewer, not as page images')
 assert.match(bundleSource, /docs\.officePdf/, 'the office PDF is requested once and framed')
+assert.match(bundleSource, /orderTreeEntries/, 'the tree sorts by name or modification time on the client')
+assert.match(bundleSource, /rowIsBrokenLink/, 'a link whose target is gone is labelled instead of dropped')
+assert.match(bundleSource, /ctxPruneBroken/, 'a folder can delete every broken link below it')
+assert.match(bundleSource, /queueRetryAll/, 'the transfer queue retries every failed item at once')
+assert.match(bundleSource, /kind: 'downloadTo'/, 'a download can be saved into a folder the user picks')
 
 // The two halves must agree, or a freshly restarted DSH greets the user with
 // the "the plugin host is still running older code" banner even though nothing

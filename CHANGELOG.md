@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+- **Links in the tree are links again**: a symbolic link now shows up as a link row instead of being flattened into
+  a folder or a file. On the remote side a link to a folder expands and opens like a folder, a link to a file opens
+  in the editor, and a link whose target is gone stays listed as **broken link** — the local tree used to drop that
+  row entirely, which made the link impossible to delete.
+- **Deleting a link never touches its target**: `local.delete` removes a link as a link (`rmdir`/`unlink` instead of a
+  recursive `rm`). A recursive delete walked Windows junctions and wiped the folder the link pointed at.
+- **Remove broken links in one go**: a folder’s context menu offers **Remove broken links**, which lists the folder
+  and deletes every link whose target no longer exists after a single confirmation.
+- **Sort the tree by name or time**: a small pill in the tree toolbar switches between name order and newest first;
+  folders stay on top. The choice is remembered in the browser.
+- **Arrow keys behave like a tree**: `→` opens a closed folder and, when it is already open, moves into its first
+  row; `←` closes an open folder and, from a closed folder or a file, jumps back to the parent folder.
+- **Retry every failed transfer at once**: the transfer queue grew a **Retry failed (n)** button next to the clear
+  action.
+- **Save a download into a folder you pick**: **Save to folder…** sits next to **Download to default folder** and
+  opens the local folder picker. The Host refuses a target that is not an existing absolute folder before it writes
+  a byte.
+- **Faster local listings**: a local folder is sorted and paged with `Dirent` only, and just the rows of the
+  requested page are `stat`-ed. A 4 900-entry folder went from 41 ms to 15 ms.
+- **Removed a dead branch** in the tree refresh path that could never run (`retained` rows).
+
 ## 0.37.2 — 2026-12-10
 
 - **Bulk close moved onto the tab**: the two icon buttons that used to sit at the right edge of the file tab strip
