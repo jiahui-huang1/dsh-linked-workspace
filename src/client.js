@@ -2293,7 +2293,11 @@ function openTreeTabAt(ctx, options, scope) {
       '.rw-spin{animation:rw-spin .9s linear infinite;transform-origin:center}',
       '@keyframes rw-spin{to{transform:rotate(360deg)}}',
       '.rw-spinner{display:inline-flex;flex:none}',
-      '.rw-workbench{display:flex;flex-direction:column;height:100%;max-height:calc(100vh - 150px);min-height:0;overflow:hidden;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary)}',
+      // No max-height: the tab host already gives the content a definite height
+      // (data-dsh-native-tab-host is height:100%), so a vh-based cap left a band
+      // of dead space under the directory pane whenever the sidebar was taller
+      // than the guess. Sizing against the host also survives window resizes.
+      '.rw-workbench{display:flex;flex-direction:column;height:100%;min-height:0;overflow:hidden;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary)}',
       '.rw-workbench-body{display:flex;flex:1 1 auto;min-height:0;position:relative}',
       '.rw-tree-pane{display:flex;flex-direction:column;min-width:0;min-height:0;flex:1 1 auto}',
       '.rw-tree-pane.is-split{flex:0 0 38%;min-width:150px;max-width:52%;border-right:1px solid var(--dsw-alias-border-l1)}',
