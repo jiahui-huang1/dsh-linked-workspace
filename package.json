@@ -1,6 +1,6 @@
 {
   "name": "dsh-linked-workspace",
-  "version": "0.38.0",
+  "version": "0.39.0",
   "description": "Linked local ⇄ remote workspaces and remote workspaces for DeepSeek Harness: theme-aware split editor, file-type icons, and agent tools that edit remote files directly.",
   "type": "module",
   "main": "lib/index.js",
@@ -45,7 +45,7 @@
   "author": "Huangjh",
   "engines": {
     "node": ">=20",
-    "dsh": ">=0.2.0-rc.2 <0.3.0-0"
+    "dsh": ">=0.2.0-rc.2 <0.4.0-0"
   },
   "dsh": {
     "manifestVersion": 1,

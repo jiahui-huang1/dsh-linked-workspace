@@ -720,3 +720,15 @@ DSH_HOME/linked-workspace/exec-audit.jsonl` 追加一行 JSON，含 `auditId`、
 5. 键盘：`→` 在收起的文件夹上展开、再按一次进入第一行；`←` 在展开的文件夹上收起、在收起或文件上回到父文件夹；`↑`/`↓`/`Home`/`End` 仍作用于当前可见行。
 6. 队列里制造两个失败任务（例如断开 SSH 后推送），点「全部重试失败项（n）」：按原顺序重排、成功后计数归零；之后再点不会重复入队。
 7. 右键一个远端文件 →「另存到文件夹…」：选择器里挑一个文件夹，文件落到该文件夹而不是 `~/Downloads`；选一个已被删除的文件夹时提示「下载位置不是已存在的文件夹」，且没有任何文件被写入。
+
+## 兼容 DSH 0.3（未发布）
+
+1. 用隔离沙箱验证，绝不动桌面 profile：把 `DSH_HOME` 指到 `%TEMP%\dsh-030-home`，先 `dsh --profile compat030 --from-default-profile web --dump-config`（**必须**用 web 模板，headless 模板没有 `webServer` 服务，插件会停在 pending），再 `dsh plugin --profile compat030 add <打好的 .tgz>`。
+2. 启动 `node node_modules/@deepseek-ai/dsh/lib/bin.js --profile compat030 --port 14751 --no-open`：日志里必须有 `[dsh-linked-workspace] loaded (0 linked, 0 remote workspaces)`，且没有 `did not activate` 警告。
+3. 用带 `?token=` 的地址打开页面（根路径直接 GET 返回 401）：控制台不得出现插件抛出的未捕获异常，`/plugins/??…dsh-linked-workspace/client.js` 与 `/dsh-linked-workspace/api` 请求都返回 200。
+4. 打开设置 →「联动 & 远程工作区」：标题、两个创建按钮、显示模式卡片齐全；面板工具条、文件头、菜单都是收敛后的新样式（圆角 6/8、控件高 26/30、菜单行高 26）。
+5. 在本地工作区会话里点侧边栏「+」：菜单里**不出现**「联动工作区目录」「远程工作区目录」——按会话类型隐藏入口的逻辑在 0.3 仍生效。
+6. 在联动/远程工作区会话里点「+」：只出现与当前模式相符的那一个目录入口；打开后目录树能列远端目录，点文件能打开新的文件页。
+7. Host API 冒烟：`GET /dsh-linked-workspace/api?action=linked.list`、`…?action=remote_workspaces.list` 都返回 `{"ok":true,…}`；`skills.list` 不带参数返回 404（预期）。
+8. 装 `dsh-better-sidebar@0.34.0`（该版本 `engines.dsh` 正好是 `>=0.3.0-rc.1 <0.4.0`）重复第 4–6 条：目录页与文件编辑页正常注册；不装时插件仍能加载，只是没有侧边栏页面。
+9. React 19 兼容性静态扫描（客户端 bundle 里 `defaultProps`、`propTypes`、`findDOMNode`、`ReactDOM.render`、`unmountComponentAtNode`、`react-dom/test-utils`、`createClass`、字符串 ref 全为 0）应保持全零；新增 UI 代码不要引入这些用法。

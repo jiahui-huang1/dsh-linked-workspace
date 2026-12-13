@@ -7,7 +7,7 @@ Turn an existing SSH connection into a **linked workspace** or a **remote worksp
 - **Linked workspace**: pair a **local directory** with a **remote directory**. The local directory becomes a real DSH workspace; sessions run locally and read or edit remote files through the `linked_workspace` tool. The sidebar shows both trees and supports two-way transfer, comparison and drag-and-drop.
 - **Remote workspace**: sessions run directly in the remote directory, so code, logs and `.dsh/` state all live on the server while only a placeholder directory stays local (it registers the DSH workspace). Local Skills and plugins still work; the model reads and writes remote files through the `linked_workspace` tool (or `fs.*` with `remoteId`).
 
-> Targets DSH 0.2.1-rc.4. `dsh-better-sidebar` (v0.24+) is **optional**: with it you get the sidebar directory pages and the file editor; without it the plugin still loads and the settings page, the directory pickers and the `linked_workspace` tools keep working — only the sidebar pages are skipped.
+> Targets DSH 0.2.1-rc.4 and 0.3.0-rc.1. `dsh-better-sidebar` (v0.24+) is **optional**: with it you get the sidebar directory pages and the file editor; without it the plugin still loads and the settings page, the directory pickers and the `linked_workspace` tools keep working — only the sidebar pages are skipped. On DSH 0.3 pair it with `dsh-better-sidebar@0.34.0` (its `engines.dsh` is `>=0.3.0-rc.1 <0.4.0`).
 
 ## Two modes
 
@@ -22,7 +22,7 @@ Turn an existing SSH connection into a **linked workspace** or a **remote worksp
 
 ## Requirements
 
-- **DSH**: 0.2.1-rc.4 or newer (`engines` allows `>=0.2.0-rc.2 <0.3.0-0`).
+- **DSH**: 0.2.1-rc.4 or newer, including 0.3.0-rc.1 (`engines` allows `>=0.2.0-rc.2 <0.4.0-0`; the 0.3 compatibility checklist lives in [docs/VERIFY.md](docs/VERIFY.md)).
 - **SSH**: the host lives in `~/.ssh/config`, or in DSH's SSH Manager (`dsh-ssh-tunnel`, optional). A plain `~/.ssh/config` is enough: the plugin ships its own SSH client and pins the host key on first use into `$DSH_HOME/linked-workspace/known_hosts.json` (a changed key is refused, with instructions to delete that entry). **`dsh-ssh-tunnel` is optional**: a host in `~/.ssh/config` without an `IdentityFile` can be given a password once in the “Add workspace” dialog, and it stays on this machine (see “SSH credentials” under Configuration).
 - **dsh-better-sidebar** (optional): `>=0.24.0`. It renders the sidebar directory pages and the file editor; without it everything else (settings page, directory pickers, agent tools) still works.
 - **Document editing** (optional): Python 3 with `python-docx`, `openpyxl`, `python-pptx` and `PyMuPDF`; set `DSH_OFFICE_PYTHON` to choose the interpreter. Markdown previews are rendered inside the plugin process — no Python, and no `node` on your PATH.

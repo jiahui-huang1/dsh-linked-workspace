@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.39.0 — 2026-12-13
+
+- **Works on DSH 0.3**: `engines.dsh` is now `>=0.2.0-rc.2 <0.4.0-0`, so the plugin installs on `0.3.0-rc.1` instead
+  of being refused by the plugin manager. Verified against a clean `@deepseek-ai/dsh@0.3.0-rc.1` profile with
+  `dsh-better-sidebar@0.34.0`: the Host loads, the client bundle loads, both directory tabs and the settings section
+  render, and the Host API answers. No API change was needed — the slot registry, module loader, manifest schema,
+  workspace registry/controller and the tool definition contract are unchanged.
+- **One control scale**: the panel used eleven corner radii, seven control heights and ten font sizes; it now uses
+  four radii (4/6/8/12/999), three heights (22/26/30) and four font sizes (10.5/11.5/12/13), with one
+  hover/active/disabled ramp instead of three greys.
+- **One menu look**: the tree-toolbar popovers, the file-tree context menu and the document outline now share the
+  same surface, item height, separator and maximum height; the context menu keeps its floating placement.
+- **One file header**: the document viewer, the image preview, the HTML preview and the outside-workspace viewer now
+  use the same header — name, size and actions on the first line, the path on one ellipsizing line below. The
+  separate bottom status bar is gone, so its height (≈78 px with a wrapped path) goes to the file content instead.
+- **The outline is a button now**: the 「目录」 text chip became an icon button that opens the outline anchored
+  under it, closing on an outside click, a second click or `Esc`.
+- **A grouped toolbar**: actions are grouped by intent with separators (locate/settings │ view・recent・search・
+  open-with │ terminal・panel │ sort・hidden │ transfer・sync・history・refresh), every entry is an icon, and the
+  sort button shows the active order while offering both orders in a menu. Below 360 px the groups collapse into a
+  single **⋯** menu, and actions that do not apply to the current mode stay visible but disabled instead of
+  disappearing, so both modes keep one layout.
+
 ## 0.38.0 — 2026-12-11
 
 - **Links in the tree are links again**: a symbolic link now shows up as a link row instead of being flattened into
