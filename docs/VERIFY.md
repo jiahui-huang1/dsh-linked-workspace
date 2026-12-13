@@ -732,3 +732,12 @@ DSH_HOME/linked-workspace/exec-audit.jsonl` 追加一行 JSON，含 `auditId`、
 7. Host API 冒烟：`GET /dsh-linked-workspace/api?action=linked.list`、`…?action=remote_workspaces.list` 都返回 `{"ok":true,…}`；`skills.list` 不带参数返回 404（预期）。
 8. 装 `dsh-better-sidebar@0.34.0`（该版本 `engines.dsh` 正好是 `>=0.3.0-rc.1 <0.4.0`）重复第 4–6 条：目录页与文件编辑页正常注册；不装时插件仍能加载，只是没有侧边栏页面。
 9. React 19 兼容性静态扫描（客户端 bundle 里 `defaultProps`、`propTypes`、`findDOMNode`、`ReactDOM.render`、`unmountComponentAtNode`、`react-dom/test-utils`、`createClass`、字符串 ref 全为 0）应保持全零；新增 UI 代码不要引入这些用法。
+
+## 目录面板的高度与分栏（未发布）
+
+1. 在联动工作区里打开「联动工作区目录」页：用开发者工具选中 `.rw-workbench`，它的高度必须等于父级 `[data-dsh-native-tab-host]` 的高度（不再出现 `max-height: calc(100vh - 150px)`），面板底边与标签页底边齐平，中间没有空白带。
+2. 把窗口从 1200×700 拉到 1440×1000 再拉回：`.rw-workbench` 高度始终跟随宿主变化，底边始终贴底，页面不需要刷新。
+3. 「远程目录」与「本地目录」两个分区各占面板一半：两块 `.rw-tree-section` 的高度相差不超过 1 px（1576×874 下 385/386 px，1440×1000 下 448/449 px），本地目录条目很少时头部也停在中线上，不会缩到顶部。
+4. 在任一分区里滚动：只有该分区自己的 `.rw-tree-section-body` 滚动，另一个分区与面板外框都不动；把本地目录展开到多于一屏，仍只占下半区。
+5. 把面板拖到很矮（底部面板约 185 px 高）：两半仍然相等（约 59/60 px），各显示一行左右，不出现横向滚动条或元素重叠。
+6. 切到远程工作区的目录页（只有一个分区）：远程目录占满整个面板高度。

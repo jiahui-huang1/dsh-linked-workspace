@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **The panel fills its tab again**: `.rw-workbench` carried `max-height: calc(100vh - 150px)` from the days when the
+  sidebar gave its tab no height. The tab host does give one (`height: 100%`), so on a tall window the cap left a
+  band of dead space under the directory pane — measured 112 px at 1576×874 (host 836 px, panel 724 px). The cap is
+  gone; the panel now measures 836 px on a 836 px host, and 0 px of dead space at 1200×700, 1576×874 and 1440×1000.
+- **The two trees split the pane evenly**: the local tree used to size itself by its own rows (`flex: 0 1 auto`,
+  `max-height: 50%`), so it was short next to a long remote tree and left the rest of its half empty. Both sections
+  now use `flex: 1 1 0`, so each takes exactly half (measured 385/386 px at 1576×874, 448/449 px at 1440×1000) and
+  scrolls inside its own half.
+
 ## 0.39.0 — 2026-12-13
 
 - **Works on DSH 0.3**: `engines.dsh` is now `>=0.2.0-rc.2 <0.4.0-0`, so the plugin installs on `0.3.0-rc.1` instead
