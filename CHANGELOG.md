@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.39.1 — 2026-12-13
 
 - **The panel fills its tab again**: `.rw-workbench` carried `max-height: calc(100vh - 150px)` from the days when the
   sidebar gave its tab no height. The tab host does give one (`height: 100%`), so on a tall window the cap left a
