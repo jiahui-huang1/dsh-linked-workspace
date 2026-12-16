@@ -240,7 +240,19 @@ async function main() {
   // Later steps create the same folder again, so the duplicate check above must
   // not leave it behind (it used to make step 13b fail with a 409).
   await ok('local.delete', { path: localNewFolder.path, root: localRoot })
-  step('local.browse/mkdir/new', started)
+  // D1: a local folder with more entries than one page must say there are more.
+  const pageDir = join(localRoot, 'page-test')
+  mkdirSync(pageDir)
+  for (let index = 0; index < 505; index += 1) writeFileSync(join(pageDir, `f-${String(index).padStart(4, '0')}.txt`), '')
+  const firstPage = await ok('local.list', { path: pageDir, limit: 500 })
+  assert.equal(firstPage.entries.length, 500, 'the first page holds the requested 500 entries')
+  assert.equal(firstPage.total, 505, 'the directory total covers every entry')
+  assert.equal(firstPage.hasMore, true, 'local.list reports more entries after the first page')
+  const secondPage = await ok('local.list', { path: pageDir, offset: 500, limit: 500 })
+  assert.equal(secondPage.entries.length, 5)
+  assert.equal(secondPage.hasMore, false, 'the last page reports no more entries')
+  rmSync(pageDir, { recursive: true, force: true })
+  step('local.browse/mkdir/new + paging', started)
 
   // 5. Add a direct remote workspace
   started = Date.now()
@@ -559,6 +571,34 @@ async function main() {
     const uploaded = await ok('fs.read', { linkedId: link.id, path: `${REMOTE_LINK_DIR}/upload.txt` })
     assert.equal(uploaded.content, 'uploaded' + String.fromCharCode(10))
     await ok('fs.delete', { linkedId: link.id, path: `${REMOTE_LINK_DIR}/upload.txt` })
+    // D2: conflict 'error' must also reject two dropped files with the same
+    // name — writing them one by one would let the second silently overwrite
+    // the first even though the target folder was empty.
+    const dupA = join(localRoot, 'dup-a', 'same.txt')
+    const dupB = join(localRoot, 'dup-b', 'same.txt')
+    mkdirSync(join(localRoot, 'dup-a'))
+    mkdirSync(join(localRoot, 'dup-b'))
+    writeFileSync(dupA, 'first')
+    writeFileSync(dupB, 'second')
+    const dupTarget = `${REMOTE_LINK_DIR}/upload-dup`
+    await ok('fs.mkdir', { linkedId: link.id, path: dupTarget })
+    const dupError = await fail('fs.upload', {
+      linkedId: link.id, path: dupTarget, paths: [dupA, dupB], conflict: 'error',
+    }, 409)
+    assert.match(String(dupError.message || ''), /同名/, 'the batch duplicate is named in the error')
+    assert.equal((await ok('local.stat', { path: dupA })).type, 'file')
+    await ok('fs.delete', { linkedId: link.id, path: dupTarget })
+    const uniqueUpload = await ok('fs.upload', {
+      linkedId: link.id, path: REMOTE_LINK_DIR, paths: [dupA, dupB], conflict: 'unique',
+    })
+    assert.equal(uniqueUpload.files, 2, 'conflict unique still uploads both same-named files')
+    await ok('fs.delete', { linkedId: link.id, path: `${REMOTE_LINK_DIR}/same.txt` })
+    const uploadList = await ok('fs.list', { linkedId: link.id, path: REMOTE_LINK_DIR })
+    const sameNamed = uploadList.entries.filter((entry) => /^same.*\.txt$/.test(entry.name))
+    assert.equal(sameNamed.length, 1, 'the second same-named file got a unique name')
+    await ok('fs.delete', { linkedId: link.id, path: `${REMOTE_LINK_DIR}/${sameNamed[0].name}` })
+    rmSync(join(localRoot, 'dup-a'), { recursive: true, force: true })
+    rmSync(join(localRoot, 'dup-b'), { recursive: true, force: true })
     step('context ops: transfer/download/copy/chmod/delete', started)
 
     // 13a2. Content search reports line numbers and honours the new options
@@ -948,6 +988,10 @@ async function main() {
       'the outside sweep searches the same relative folder under each root',
     )
     assert.equal(typeof scopedOutside.outsideRoots, 'number', 'the answer says how many roots were swept')
+    // D3: with includeOutside, the byte and skip counters cover every swept root.
+    assert.equal(typeof outsideHit.scannedBytes, 'number', 'includeOutside reports scanned bytes as a number')
+    assert.ok(outsideHit.scannedBytes >= insideHit.scannedBytes, 'includeOutside does not under-report scanned bytes')
+    assert.ok(outsideHit.skippedFiles >= insideHit.skippedFiles, 'includeOutside does not under-report skipped files')
 
     await fail('local.reveal', { path: 'not/absolute' }, 400)
     await fail('local.reveal', { path: '' }, 400)

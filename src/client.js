@@ -617,6 +617,9 @@ function openTreeTabAt(ctx, options, scope) {
       searchStop: '停止',
       searchStats: '扫描 {{files}} 个文件 · {{size}}',
       searchStatsSkipped: '跳过 {{count}} 个',
+      searchFilterLabel: '筛选结果来源',
+      searchFilterAll: '全部',
+      searchFileHits: '{{count}} 处命中',
       ctxCopyReference: '复制相对地址',
       referenceCopied: '已复制 {{reference}}',
       searchScopeLabel: '范围：{{scope}}',
@@ -743,6 +746,7 @@ function openTreeTabAt(ctx, options, scope) {
       openFileHint: '从工作区目录树中选择文件',
       toggleDirectory: '开启/关闭联动工作区目录面板',
       closeFile: '关闭文件标签',
+      openFileTabs: '已打开的文件',
       resizeDirectory: '拖动调整目录面板宽度；双击恢复默认宽度',
       docPreview: '预览',
       docEdit: '编辑',
@@ -765,6 +769,8 @@ function openTreeTabAt(ctx, options, scope) {
       closeOthers: '关闭其它（保留未保存的）',
       closeAllFiles: '全部关闭（保留未保存的）',
       tabMenuUnsaved: '未保存：{{names}}（不会被关闭）',
+      allTabs: '全部标签',
+      noOpenFiles: '没有打开的文件',
       more: '更多',
       locateInTree: '在目录树中定位',
       outline: '目录',
@@ -1262,6 +1268,9 @@ function openTreeTabAt(ctx, options, scope) {
       searchStop: 'Stop',
       searchStats: 'Scanned {{files}} files · {{size}}',
       searchStatsSkipped: '{{count}} skipped',
+      searchFilterLabel: 'Filter results by side',
+      searchFilterAll: 'All',
+      searchFileHits: '{{count}} hits',
       ctxCopyReference: 'Copy relative address',
       referenceCopied: 'Copied {{reference}}',
       searchScopeLabel: 'Scope: {{scope}}',
@@ -1388,6 +1397,7 @@ function openTreeTabAt(ctx, options, scope) {
       openFileHint: 'Select a file from the workspace directory tree',
       toggleDirectory: 'Show or hide the linked workspace directory panel',
       closeFile: 'Close file tab',
+      openFileTabs: 'Open files',
       resizeDirectory: 'Drag to resize the directory panel; double-click to reset',
       docPreview: 'Preview',
       docEdit: 'Edit',
@@ -1410,6 +1420,8 @@ function openTreeTabAt(ctx, options, scope) {
       closeOthers: 'Close other clean tabs',
       closeAllFiles: 'Close all clean tabs',
       tabMenuUnsaved: 'Unsaved: {{names}} (kept open)',
+      allTabs: 'All tabs',
+      noOpenFiles: 'No open files',
       more: 'More',
       locateInTree: 'Show in the directory tree',
       outline: 'Outline',
@@ -2475,6 +2487,9 @@ function openTreeTabAt(ctx, options, scope) {
       '.rw-result-line{flex:none;font-size:11px;color:var(--dsw-alias-label-secondary)}',
       '.rw-result-preview{display:block;font-size:11px;line-height:15px;color:var(--dsw-alias-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
       '.rw-result-row:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}',
+      '.rw-result-file{display:flex;align-items:center;gap:6px;width:100%;padding:4px;border:0;border-radius:5px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;cursor:pointer;text-align:left}',
+      '.rw-result-file:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}',
+      '.rw-result-file-rows{padding-left:14px}',
       '.rw-hint-row{padding:9px 6px;font-size:11.5px;line-height:17px;color:var(--dsw-alias-label-tertiary)}',
       '.rw-linked-notice{margin:6px 8px 0}',
       '.rw-disk{flex:none;font-size:11px;color:var(--dsw-alias-label-secondary,#8b949e);font-variant-numeric:tabular-nums}',
@@ -2577,10 +2592,12 @@ function openTreeTabAt(ctx, options, scope) {
       '.rw-pane-resizer:hover,.rw-pane-resizer:active{background:var(--dsw-alias-brand-primary)}',
       '.rw-directory-head{display:flex;align-items:center;gap:6px;padding:5px 8px;font-size:10.5px;line-height:16px;letter-spacing:.03em;text-transform:uppercase;color:var(--dsw-alias-label-tertiary);background:var(--dsw-alias-bg-layer-1);border-bottom:1px solid var(--dsw-alias-border-l1);flex:none}',
       '.rw-directory-body{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}',
-      '.rw-file-tabs{display:flex;align-items:stretch;gap:2px;min-height:28px;padding:2px 6px;overflow:auto;background:var(--dsw-alias-bg-layer-1);border-bottom:1px solid var(--dsw-alias-border-l1);flex:none}',
+      '.rw-file-tabs{display:flex;align-items:stretch;gap:2px;min-height:28px;padding:2px 6px;background:var(--dsw-alias-bg-layer-1);border-bottom:1px solid var(--dsw-alias-border-l1);flex:none;min-width:0}',
+      '.rw-file-tabs-scroll{display:flex;align-items:stretch;gap:2px;flex:1 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden}',
       '.rw-file-tab{display:inline-flex;align-items:center;gap:5px;max-width:180px;height:var(--rw-h-row);padding:0 4px 0 7px;border:1px solid transparent;border-radius:var(--rw-r-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:var(--rw-fs-md);line-height:20px;cursor:pointer;flex:none}',
       '.rw-file-tab:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}',
       '.rw-file-tab.is-on{border-color:var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary)}',
+      '.rw-file-tab:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-brand-primary,#4176e6));outline-offset:-2px}',
       '.rw-file-tab-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
       '.rw-file-tab-dot{width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-label-tertiary);flex:none}',
       '.rw-file-tab-close{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;padding:0;border:0;border-radius:var(--rw-r-xs);background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer}',
@@ -5384,6 +5401,12 @@ function openTreeTabAt(ctx, options, scope) {
       var state = props.state;
       var contentMode = props.mode === 'content';
       var resultsRef = useRef(null);
+      var sideFilterState = useState('all');
+      var sideFilter = sideFilterState[0];
+      var setSideFilter = sideFilterState[1];
+      var expandedState = useState({});
+      var expanded = expandedState[0];
+      var setExpanded = expandedState[1];
       var groups = [
         { side: 'remote', label: t('remoteTree'), entries: state.remote || [] },
         { side: 'local', label: t('localTree'), entries: props.hasLocal ? state.local || [] : [] },
@@ -5401,51 +5424,111 @@ function openTreeTabAt(ctx, options, scope) {
         });
       }
       var total = groups.reduce(function (sum, group) { return sum + group.entries.length; }, 0);
+      if (sideFilter !== 'all') {
+        groups = groups.filter(function (group) { return group.side === sideFilter; });
+      }
+      var shownTotal = groups.reduce(function (sum, group) { return sum + group.entries.length; }, 0);
       // The Host reports *why* it stopped, because "too many results" and "the
       // search timed out" need different advice from the user.
       var reasonKey = state.truncatedReason === 'files' ? 'searchTruncatedFiles'
         : state.truncatedReason === 'bytes' ? 'searchTruncatedBytes'
           : state.truncatedReason === 'deadline' ? 'searchTruncatedDeadline'
             : 'searchTruncated';
+      function toggleFile(fileKey) {
+        setExpanded(function (previous) {
+          var next = Object.assign({}, previous);
+          if (next[fileKey]) delete next[fileKey]; else next[fileKey] = true;
+          return next;
+        });
+      }
+      function renderRow(group, entry) {
+        var line = Number(entry.line) || 0;
+        return h('button', {
+          key: group.side + ':' + entry.path + ':' + line,
+          type: 'button',
+          className: 'rw-result-row' + (contentMode ? ' is-content' : ''),
+          title: line > 0 ? entry.path + ':' + line : entry.path,
+          onClick: function () { props.onOpen(group.side, entry.path, entry); },
+        },
+          contentMode
+            ? h('span', { className: 'rw-result-head' },
+              h(FileGlyph, { name: entry.relative || entry.path, size: 13 }),
+              h('span', { className: 'rw-change-path' }, entry.relative || entry.path),
+              line > 0 ? h('span', { className: 'rw-result-line' }, ':' + line) : null,
+              h('span', { className: 'rw-change-meta' }, group.side === 'remote' ? t('sideRemote') : t('sideLocal')))
+            : [
+              h(FileGlyph, { name: entry.relative || entry.path, size: 13 }),
+              h('span', { className: 'rw-change-path' }, entry.relative || entry.path),
+              h('span', { className: 'rw-change-meta' }, group.side === 'remote' ? t('sideRemote') : t('sideLocal')),
+            ],
+          contentMode && entry.preview ? h('span', { className: 'rw-result-preview' }, entry.preview) : null);
+      }
+      function renderGroup(group) {
+        if (group.entries.length === 0) return null;
+        var rows;
+        if (contentMode) {
+          var files = [];
+          var byFile = {};
+          group.entries.forEach(function (entry) {
+            var filePath = String(entry.path || entry.relative || '');
+            if (!byFile[filePath]) {
+              byFile[filePath] = { key: filePath, name: String(entry.relative || entry.path || ''), entries: [] };
+              files.push(byFile[filePath]);
+            }
+            byFile[filePath].entries.push(entry);
+          });
+          rows = files.map(function (file) {
+            var fileKey = group.side + ':' + file.key;
+            var open = Boolean(expanded[fileKey]);
+            return h('div', { key: 'file:' + fileKey, className: 'rw-result-file-group' },
+              h('button', {
+                type: 'button',
+                className: 'rw-result-file',
+                'aria-expanded': open,
+                title: file.name,
+                onClick: function () { toggleFile(fileKey); },
+              },
+                h('span', { className: 'rw-chevron' + (open ? ' is-open' : '') }, IconChevron(11)),
+                h(FileGlyph, { name: file.name, size: 13 }),
+                h('span', { className: 'rw-change-path' }, file.name),
+                h('span', { className: 'rw-change-meta' }, t('searchFileHits', { count: String(file.entries.length) }))),
+              open
+                ? h('div', { className: 'rw-result-file-rows' }, file.entries.map(function (entry) { return renderRow(group, entry); }))
+                : null);
+          });
+        } else {
+          rows = group.entries.map(function (entry) { return renderRow(group, entry); });
+        }
+        return h('div', { key: group.side, className: 'rw-change-group' },
+          h('div', { className: 'rw-change-group-title' }, group.label, h('span', { className: 'rw-change-meta' }, String(group.entries.length))),
+          rows);
+      }
       return h('div', {
         className: 'rw-search-results',
         ref: resultsRef,
         onKeyDown: function (event) { handleListKeys(event, resultsRef.current, '.rw-result-row'); },
       },
+        props.hasLocal
+          ? h('div', { className: 'rw-chips', role: 'group', 'aria-label': t('searchFilterLabel') },
+            [['all', t('searchFilterAll')], ['remote', t('sideRemote')], ['local', t('sideLocal')]].map(function (option) {
+              return h('button', {
+                key: option[0],
+                type: 'button',
+                className: 'rw-chip-btn' + (sideFilter === option[0] ? ' is-on' : ''),
+                'aria-pressed': sideFilter === option[0],
+                onClick: function () { setSideFilter(option[0]); },
+              }, option[1]);
+            }))
+          : null,
         state.error ? h(Banner, { kind: 'error' }, state.error) : null,
         state.loading ? h('div', { className: 'rw-hint-row' }, Spinner(12), t('loading')) : null,
         !state.loading && total === 0 ? h('div', { className: 'rw-hint-row' }, t('searchEmpty')) : null,
+        !state.loading && total > 0 && shownTotal === 0 ? h('div', { className: 'rw-hint-row' }, t('searchEmpty')) : null,
         !state.loading && state.truncated ? h('div', { className: 'rw-hint-row' }, t(reasonKey)) : null,
         !state.loading && Number(state.outsideDropped) > 0
           ? h('div', { className: 'rw-hint-row' }, t('searchOutsideDropped', { count: String(state.outsideDropped) }))
           : null,
-        groups.map(function (group) {
-          if (group.entries.length === 0) return null;
-          return h('div', { key: group.side, className: 'rw-change-group' },
-            h('div', { className: 'rw-change-group-title' }, group.label, h('span', { className: 'rw-change-meta' }, String(group.entries.length))),
-            group.entries.map(function (entry) {
-              var line = Number(entry.line) || 0;
-              return h('button', {
-                key: group.side + ':' + entry.path + ':' + line,
-                type: 'button',
-                className: 'rw-result-row' + (contentMode ? ' is-content' : ''),
-                title: line > 0 ? entry.path + ':' + line : entry.path,
-                onClick: function () { props.onOpen(group.side, entry.path, entry); },
-              },
-                contentMode
-                  ? h('span', { className: 'rw-result-head' },
-                    h(FileGlyph, { name: entry.relative || entry.path, size: 13 }),
-                    h('span', { className: 'rw-change-path' }, entry.relative || entry.path),
-                    line > 0 ? h('span', { className: 'rw-result-line' }, ':' + line) : null,
-                    h('span', { className: 'rw-change-meta' }, group.side === 'remote' ? t('sideRemote') : t('sideLocal')))
-                  : [
-                    h(FileGlyph, { name: entry.relative || entry.path, size: 13 }),
-                    h('span', { className: 'rw-change-path' }, entry.relative || entry.path),
-                    h('span', { className: 'rw-change-meta' }, group.side === 'remote' ? t('sideRemote') : t('sideLocal')),
-                  ],
-                contentMode && entry.preview ? h('span', { className: 'rw-result-preview' }, entry.preview) : null);
-            }));
-        }));
+        groups.map(renderGroup));
     }
 
     function GitChangesView(props) {
@@ -5586,6 +5669,26 @@ function openTreeTabAt(ctx, options, scope) {
         window.addEventListener('keydown', onKey);
         return function () { window.removeEventListener('keydown', onKey); };
       }, []);
+      useEffect(function () {
+        if (!placed) return;
+        var node = boxRef.current;
+        if (!node || typeof node.querySelector !== 'function') return;
+        var first = node.querySelector('button:not(.is-disabled):not(:disabled)');
+        if (first && typeof first.focus === 'function') first.focus();
+      }, [placed]);
+      function menuKeyDown(event) {
+        var node = boxRef.current;
+        if (!node || typeof node.querySelectorAll !== 'function') return;
+        var buttons = Array.prototype.slice.call(node.querySelectorAll('button:not(.is-disabled):not(:disabled)'));
+        if (buttons.length === 0) return;
+        var index = buttons.indexOf(document.activeElement);
+        var key = event.key;
+        if (key === 'ArrowDown') { event.preventDefault(); buttons[(index + 1 + buttons.length) % buttons.length].focus(); }
+        else if (key === 'ArrowUp') { event.preventDefault(); buttons[(index - 1 + buttons.length) % buttons.length].focus(); }
+        else if (key === 'Home') { event.preventDefault(); buttons[0].focus(); }
+        else if (key === 'End') { event.preventDefault(); buttons[buttons.length - 1].focus(); }
+        else if (key === 'Tab') { event.preventDefault(); }
+      }
       function renderItem(item, key) {
         if (item.separator) return h('div', { key: key, className: 'rw-ctx-sep' });
         if (item.sub) {
@@ -5596,6 +5699,9 @@ function openTreeTabAt(ctx, options, scope) {
               return h('button', {
                 key: key + ':' + index,
                 type: 'button',
+                role: 'menuitem',
+                'aria-disabled': child.disabled ? 'true' : undefined,
+                tabIndex: child.disabled ? -1 : undefined,
                 className: 'rw-ctx-item' + (child.disabled ? ' is-disabled' : ''),
                 onClick: function () { if (child.disabled) return; props.onClose(); child.onSelect(); },
               }, child.label);
@@ -5604,6 +5710,9 @@ function openTreeTabAt(ctx, options, scope) {
         return h('button', {
           key: key,
           type: 'button',
+          role: 'menuitem',
+          'aria-disabled': item.disabled ? 'true' : undefined,
+          tabIndex: item.disabled ? -1 : undefined,
           className: 'rw-ctx-item' + (item.disabled ? ' is-disabled' : ''),
           onClick: function () { if (item.disabled) return; props.onClose(); item.onSelect(); },
         }, item.label);
@@ -5614,8 +5723,10 @@ function openTreeTabAt(ctx, options, scope) {
         onContextMenu: function (event) { event.preventDefault(); props.onClose(); },
       }, h('div', {
         className: 'rw-ctx-menu',
+        role: 'menu',
         ref: boxRef,
         style: style,
+        onKeyDown: menuKeyDown,
         onMouseDown: function (event) { event.stopPropagation(); },
       }, items.map(renderItem)));
     }
@@ -7088,6 +7199,9 @@ function rememberTreeSort(value) {
       var tabMenuState = useState(null);
       var tabMenu = tabMenuState[0];
       var setTabMenu = tabMenuState[1];
+      var tabsOverflowState = useState(false);
+      var tabsOverflow = tabsOverflowState[0];
+      var setTabsOverflow = tabsOverflowState[1];
       var dialogState = useState(null);
       var dialog = dialogState[0];
       var setDialog = dialogState[1];
@@ -7818,12 +7932,84 @@ function rememberTreeSort(value) {
 
       function closeContextMenu() { setCtxMenu(null); }
 
-      function closeTabMenu() { setTabMenu(null); }
+      function closeTabMenu() {
+        setTabMenu(null);
+        if (typeof window === 'undefined' || typeof document === 'undefined') return;
+        window.requestAnimationFrame(function () {
+          var active = document.querySelector('.rw-file-tabs-scroll .rw-file-tab.is-on')
+            || document.querySelector('.rw-file-tabs-scroll .rw-file-tab');
+          if (active && typeof active.focus === 'function') active.focus();
+        });
+      }
+
+      function openTabMenuAt(fileKey, x, y) {
+        setTabMenu({ key: fileKey, x: x, y: y });
+      }
 
       function openTabMenu(fileKey, event) {
         event.preventDefault();
         event.stopPropagation();
-        setTabMenu({ key: fileKey, x: event.clientX, y: event.clientY });
+        openTabMenuAt(fileKey, event.clientX, event.clientY);
+      }
+
+      function focusTabByKey(key) {
+        if (typeof document === 'undefined') return;
+        var nodes = document.querySelectorAll('.rw-file-tabs-scroll .rw-file-tab');
+        for (var index = 0; index < nodes.length; index += 1) {
+          if (nodes[index].getAttribute('data-file-key') === key && typeof nodes[index].focus === 'function') {
+            nodes[index].focus();
+            break;
+          }
+        }
+      }
+
+      function focusActiveTab() {
+        if (typeof document === 'undefined') return;
+        var active = document.querySelector('.rw-file-tabs-scroll .rw-file-tab.is-on')
+          || document.querySelector('.rw-file-tabs-scroll .rw-file-tab');
+        if (active && typeof active.focus === 'function') active.focus();
+      }
+
+      function handleTabKeys(event, fileKey) {
+        if (event.target !== event.currentTarget) return;
+        var key = event.key;
+        var count = openFiles.length;
+        if (key === 'ArrowRight' || key === 'ArrowLeft' || key === 'Home' || key === 'End') {
+          if (count < 2) return;
+          event.preventDefault();
+          event.stopPropagation();
+          var index = -1;
+          openFiles.forEach(function (entry, i) { if (entry.key === fileKey) index = i; });
+          var nextIndex = key === 'Home' ? 0
+            : key === 'End' ? count - 1
+              : (index + (key === 'ArrowRight' ? 1 : -1) + count) % count;
+          var nextKey = openFiles[nextIndex].key;
+          setActiveFileKey(nextKey);
+          window.requestAnimationFrame(function () { focusTabByKey(nextKey); });
+          return;
+        }
+        if (key === 'Enter' || key === ' ' || key === 'Spacebar') {
+          event.preventDefault();
+          event.stopPropagation();
+          setActiveFileKey(fileKey);
+          return;
+        }
+        if (key === 'Delete' || key === 'Backspace') {
+          event.preventDefault();
+          event.stopPropagation();
+          var dirty = Boolean(fileDirty[fileKey]);
+          requestCloseInternalFile(fileKey);
+          if (!dirty) window.requestAnimationFrame(focusActiveTab);
+          return;
+        }
+        if ((key === 'F10' && event.shiftKey) || key === 'ContextMenu') {
+          event.preventDefault();
+          event.stopPropagation();
+          var rect = typeof event.currentTarget.getBoundingClientRect === 'function'
+            ? event.currentTarget.getBoundingClientRect()
+            : null;
+          openTabMenuAt(fileKey, rect ? rect.left : 8, rect ? rect.bottom : 8);
+        }
       }
 
       // Both entries keep a tab with unsaved edits open, so an entry is disabled
@@ -9407,21 +9593,62 @@ function rememberTreeSort(value) {
           h('div', { className: 'rw-content-pane' },
             openFiles.length > 0
               ? h('div', { className: 'rw-file-tabs' },
-                openFiles.map(function (file) {
-                  return h('div', {
-                    key: file.key,
-                    className: 'rw-file-tab' + (file.key === activeFileKey ? ' is-on' : ''),
-                    title: file.path,
-                    onClick: function () { setActiveFileKey(file.key); },
-                    onContextMenu: function (event) { openTabMenu(file.key, event); },
-                  },
-                    fileDirty && fileDirty[file.key] ? h('span', { className: 'rw-file-tab-dot' }) : null,
-                    h('span', { className: 'rw-file-tab-name' }, file.name),
+                h('div', { className: 'rw-file-tabs-scroll', role: 'tablist', 'aria-label': t('openFileTabs') },
+                  openFiles.map(function (file) {
+                    var on = file.key === activeFileKey;
+                    return h('div', {
+                      key: file.key,
+                      role: 'tab',
+                      'data-file-key': file.key,
+                      'aria-selected': on ? 'true' : 'false',
+                      tabIndex: on ? 0 : -1,
+                      className: 'rw-file-tab' + (on ? ' is-on' : ''),
+                      title: file.path,
+                      onClick: function () { setActiveFileKey(file.key); },
+                      onContextMenu: function (event) { openTabMenu(file.key, event); },
+                      onKeyDown: function (event) { handleTabKeys(event, file.key); },
+                    },
+                      fileDirty && fileDirty[file.key] ? h('span', { className: 'rw-file-tab-dot' }) : null,
+                      h('span', { className: 'rw-file-tab-name' }, file.name),
+                      h('button', {
+                        type: 'button', className: 'rw-file-tab-close', title: t('closeFile'),
+                        'aria-label': t('closeFile'),
+                        tabIndex: -1,
+                        onClick: function (event) { event.stopPropagation(); requestCloseInternalFile(file.key); },
+                      }, IconClose(10)));
+                  })),
+                openFiles.length > 1
+                  ? h('div', { className: 'rw-menu-wrap' },
                     h('button', {
-                      type: 'button', className: 'rw-file-tab-close', title: t('closeFile'),
-                      onClick: function (event) { event.stopPropagation(); requestCloseInternalFile(file.key); },
-                    }, IconClose(10)));
-                }),
+                      type: 'button',
+                      className: 'rw-icon-btn rw-file-tabs-more',
+                      title: t('allTabs'),
+                      'aria-label': t('allTabs'),
+                      'aria-haspopup': 'menu',
+                      'aria-expanded': tabsOverflow ? 'true' : 'false',
+                      onClick: function (event) { event.stopPropagation(); setTabsOverflow(!tabsOverflow); },
+                    }, h('span', { style: { display: 'inline-flex', transform: 'rotate(90deg)' } }, IconChevron(11))),
+                    tabsOverflow
+                      ? h(React.Fragment, null,
+                        h('div', { className: 'rw-menu-backdrop', onClick: function () { setTabsOverflow(false); } }),
+                        h('div', { className: 'rw-popover', role: 'menu', 'aria-label': t('allTabs'), style: { minWidth: '220px' } },
+                          h('div', { className: 'rw-popover-label' }, t('allTabs')),
+                          openFiles.map(function (file) {
+                            return h('button', {
+                              key: file.key,
+                              type: 'button',
+                              role: 'menuitem',
+                              className: 'rw-popover-item' + (file.key === activeFileKey ? ' is-on' : ''),
+                              title: file.path,
+                              onClick: function () { setActiveFileKey(file.key); setTabsOverflow(false); },
+                            },
+                              h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '5px', minWidth: 0 } },
+                                fileDirty && fileDirty[file.key] ? h('span', { className: 'rw-file-tab-dot' }) : null,
+                                h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, file.name)),
+                              file.key === activeFileKey ? h('span', { style: { display: 'inline-flex' } }, IconCheck(12)) : null);
+                          })))
+                      : null)
+                  : null,
               )
               : null,
             h('div', { className: 'rw-content-body' }, contentArea)),

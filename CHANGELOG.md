@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased
+
+- **Local folders page past 500 entries**: `local.list` computed `hasMore` from the length of the current page
+  slice instead of the whole folder, so the local tree's "load more" row never appeared and folders with more
+  than 500 entries stopped at the first page. `hasMore` now compares against the full list length, and the
+  Host API test pages a 505-entry folder as 500 + 5.
+- **One batch cannot silently overwrite its own files**: `fs.upload` with `conflict: 'error'` checked each
+  target against the remote folder but not against files in the same batch, so two sources sharing a name
+  (`a/x.txt` and `b/x.txt`) wrote one after the other. The upload now fails with 409 (`FS_EXISTS`, naming the
+  duplicates) before writing anything; `conflict: 'unique'` keeps its per-item renaming.
+- **Search totals include the extra roots**: with `includeOutside`, `fs.grep` merged the extra roots' hits
+  but returned only the main root's `scannedBytes`, `skippedFiles` and truncation reason. All three now
+  accumulate across the main and the extra roots.
+- **File tabs work from the keyboard**: the tab strip is a `tablist` of `tab`s with roving `tabindex` and
+  `aria-selected`; Left/Right/Home/End switch tabs, Enter/Space activate, Delete/Backspace close a clean tab
+  (a dirty one stays), Shift+F10 or the ContextMenu key opens the tab menu, and Esc returns focus to the active
+  tab. Context-menu items are `menuitem`s with arrow/Home/End navigation, and the first enabled item takes
+  focus once the menu is placed.
+- **Content search groups hits by file**: each file is one expandable row showing its hit count, with the
+  matching lines (line number and preview) under it instead of one flat list of rows.
+- **Content search can be filtered by side**: an All / Remote / Local chip row narrows the results to the
+  remote tree, the local tree, or both (shown when the workspace has both sides).
+- **A tab overflow menu lists every open file**: when the tabs no longer fit, a chevron button opens an
+  "All tabs" popover listing every open file (current one checked, unsaved ones dotted) to jump to any of them.
+
 ## 0.39.1 — 2026-12-13
 
 - **The panel fills its tab again**: `.rw-workbench` carried `max-height: calc(100vh - 150px)` from the days when the
