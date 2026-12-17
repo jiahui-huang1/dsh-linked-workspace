@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.40.0 — 2026-12-17
 
 - **Local folders page past 500 entries**: `local.list` computed `hasMore` from the length of the current page
   slice instead of the whole folder, so the local tree's "load more" row never appeared and folders with more
