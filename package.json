@@ -45,7 +45,7 @@
   "author": "Huangjh",
   "engines": {
     "node": ">=20",
-    "dsh": ">=0.2.0-rc.2 <0.4.0-0"
+    "dsh": ">=0.2.0-rc.2 <0.5.0-0"
   },
   "dsh": {
     "manifestVersion": 1,
@@ -76,7 +76,7 @@
   },
   "scripts": {
     "build": "node scripts/build-client.mjs",
-    "test": "node --test test/linked.test.mjs test/parts.test.mjs test/git.test.mjs test/file-creation.test.mjs test/md-preview.test.mjs && node test/ssh-credentials.test.mjs && node test/client-smoke.mjs",
+    "test": "node --test test/linked.test.mjs test/parts.test.mjs test/git.test.mjs test/file-creation.test.mjs test/md-preview.test.mjs test/workspace-compat.test.mjs && node test/ssh-credentials.test.mjs && node test/client-smoke.mjs",
     "prepack": "node scripts/build-client.mjs"
   },
   "repository": {

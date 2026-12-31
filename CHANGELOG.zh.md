@@ -1,5 +1,14 @@
 # 更新日志
 
+## 未发布
+
+- **兼容 DSH 0.4**：`engines.dsh` 的 upper bound 从 `<0.4.0-0` 放宽到 `>=0.2.0-rc.2 <0.5.0-0`，插件管理器在
+  `0.4.0-rc.2` 上不再报 `incompatible-version`。DSH 0.4 移除了 `Workspace.path`，工作区目录改从默认环境读取
+  （`workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)`），用于路径匹配、会话
+  scope 与 `localWorkspace.create`；仍带 `path` 的旧工作区继续可用。已在干净的 `0.4.0-rc.2` profile
+  （搭配 `dsh-better-sidebar@0.37.0`）验证：Host 正常加载，联动目录页与文件编辑器可打开，并新增覆盖两种
+  工作区形状的单测。
+
 ## 0.40.0 — 2026-12-17
 
 - **本地目录超过 500 项可以翻页了**：`local.list` 的 `hasMore` 原先把当前页切片的长度当成总数，本地目录树的

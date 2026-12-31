@@ -757,3 +757,10 @@ DSH_HOME/linked-workspace/exec-audit.jsonl` 追加一行 JSON，含 `auditId`、
 5. 内容模式搜索（如 `line`）：结果按文件分组，每个文件头显示「N 处命中」，点击展开/收起命中行（带行号与预览）。
 6. 联动工作区的内容搜索结果顶部有 全部 / 远端 / 本地 三个筛选 chip：点「本地」后只显示本地目录分组且 `aria-pressed` 正确，点「远端」只看远端，点「全部」恢复两侧。
 
+## 兼容 DSH 0.4（未发布）
+
+1. 在干净的 `DSH_HOME` 下用 `@deepseek-ai/dsh@0.4.0-rc.2` 建 profile，`bundles` 为 `@deepseek-ai/dsh-base`、`@deepseek-ai/dsh-web-app`、`dsh-linked-workspace`、`dsh-better-sidebar@0.37.0`：插件管理器里 bundle 为 enabled 且不再报 `incompatible-version`（`engines.dsh` 允许 `>=0.2.0-rc.2 <0.5.0-0`）；启动日志出现 `[dsh-linked-workspace] loaded (…)`。
+2. 打开 Web 页面：插件欢迎弹窗出现，左栏工作区与新建会话页正常；「+」新建标签页菜单列出「联动工作区设置」「联动工作区目录」（联动工作区会话不出现远程目录入口）。
+3. 点「联动工作区目录」：联动目录页打开，上半区列出远端目录、下半区列出本地目录；点 `file1.txt` 打开文件标签，编辑器显示行数/编码（CRLF）与 8 B。
+4. Host API：`linked.list` 的记录带 `workspaceId`/`workspaceTitle`（经 0.4 的 `environments.mainDirectory(defaultEnvironmentId)` 匹配）；`localWorkspace.create` 两次对同一目录返回同一 `workspaceId` 与 `path`；`linked.sessionScope` 对 0.4 工作区的会话返回 `scope` 与本地 `cwd`（工作区存储为 v3、无 `workspace.path`）。
+5. 单测：`node --test test/workspace-compat.test.mjs` 覆盖 0.4 环境形状与旧 `workspace.path` 形状；`npm test`（`RW_TEST_HOST=RTX-PRO-6000-3`）77 pass / 0 fail；`test/host-api.mjs` PASS — 47 steps。

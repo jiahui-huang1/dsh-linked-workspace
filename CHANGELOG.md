@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Works on DSH 0.4**: `engines.dsh` is now `>=0.2.0-rc.2 <0.5.0-0` (was `<0.4.0-0`), so the plugin
+  manager no longer refuses the bundle on `0.4.0-rc.2`. DSH 0.4 removed `Workspace.path`: workspace
+  directories are now read through the default environment
+  (`workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)`) for path matching,
+  session scope and `localWorkspace.create`, while older workspaces that still carry `path` keep working.
+  Verified against a clean `0.4.0-rc.2` profile with `dsh-better-sidebar@0.37.0`: Host loads, the linked
+  directory tab and file editor open, and a new unit test covers both workspace shapes.
+
 ## 0.40.0 — 2026-12-17
 
 - **Local folders page past 500 entries**: `local.list` computed `hasMore` from the length of the current page
