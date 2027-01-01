@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.41.0 — 2027-01-01
 
 - **Works on DSH 0.4**: `engines.dsh` is now `>=0.2.0-rc.2 <0.5.0-0` (was `<0.4.0-0`), so the plugin
   manager no longer refuses the bundle on `0.4.0-rc.2`. DSH 0.4 removed `Workspace.path`: workspace

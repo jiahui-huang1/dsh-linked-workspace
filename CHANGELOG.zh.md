@@ -1,6 +1,6 @@
 # 更新日志
 
-## 未发布
+## 0.41.0 — 2027-01-01
 
 - **兼容 DSH 0.4**：`engines.dsh` 的 upper bound 从 `<0.4.0-0` 放宽到 `>=0.2.0-rc.2 <0.5.0-0`，插件管理器在
   `0.4.0-rc.2` 上不再报 `incompatible-version`。DSH 0.4 移除了 `Workspace.path`，工作区目录改从默认环境读取
